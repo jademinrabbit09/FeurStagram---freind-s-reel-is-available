@@ -14,6 +14,19 @@ This project is built with and attributes the following GPLv3 works:
   affiliation with, the Morphe project.
 
 - Piko (https://github.com/crimera/piko) — some Instagram patch approaches
-  (notably the network-blocking and clone techniques) are adapted from Piko.
+  (notably the network-blocking, clone and Reels input guards) are adapted from Piko.
 
 All other code is original to Feurstagram.
+
+
+Piko NOTICE
+
+https://github.com/crimera/piko
+
+=============
+
+7b. Attribution Requirement
+---------------------------
+
+This NOTICE file must be preserved and retained in all distributions
+of the Source Code and any Derivative Works.

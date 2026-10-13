@@ -4,7 +4,8 @@ All notable changes to Feurstagram should be documented in this file.
 
 ## Unreleased
 
-Nothing yet.
+### Added
+- Reels input blocking: when the existing Reels block is enabled, the Clips viewer no longer accepts page swipes or pull-to-refresh. The opened video remains playable, including Reels shared in DMs.
 
 ## v451-0-0-20-80
 

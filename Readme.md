@@ -156,7 +156,7 @@ combination.
 | **Home Feed** | Blocked | Yes | Network-level blocking |
 | **Following feed only** | Off | Yes | Feed-request header rewrite |
 | **Explore** | Blocked | Yes | Network-level blocking |
-| **Reels** | Blocked | Yes | Network-level blocking + Tab hidden |
+| **Reels** | Blocked | Yes | Network blocking + viewer swipe/refresh blocking; tab hidden separately |
 | **Stories** | Visible | Yes | Network-level blocking |
 | **Suggested accounts** | Blocked | Yes | Network-level + feed-parse blocking |
 | **Instants (+ button in DMs)** | Blocked | Yes | View visibility hidden |
@@ -182,6 +182,8 @@ of just the accounts you follow, with the recommended/ranked posts dropped.
 | **Search** | Works |
 | **Notifications** | Works |
 | **Deep links** | Works |
+
+When the **Reels** block is enabled, the opened Reel remains playable but viewer swipes and pull-to-refresh are disabled. This also applies to Reels opened from DMs. Programmatic automatic advance must be checked on the target Instagram version.
 
 ## Settings Page
 
