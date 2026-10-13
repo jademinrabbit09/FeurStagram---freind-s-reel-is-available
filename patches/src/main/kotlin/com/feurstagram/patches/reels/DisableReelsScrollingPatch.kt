@@ -7,6 +7,9 @@ package com.feurstagram.patches.reels
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.ApkFileType
+import app.morphe.patcher.patch.AppTarget
+import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -16,6 +19,15 @@ import com.feurstagram.patches.shared.Constants.EXTENSION
 
 private const val PAGER_TYPE = "Landroidx/viewpager2/widget/ViewPager2;"
 private const val CONFIG = "Lcom/feurstagram/extension/Config;"
+
+// Also accept the official clone so this guard can be added without rewriting resources.
+private val FEURSTAGRAM_CLONE = Compatibility(
+    name = "Feurstagram",
+    packageName = "com.instagram.android.feurstagram",
+    apkFileType = ApkFileType.APK,
+    appIconColor = 0xFC483C,
+    targets = listOf(AppTarget(version = null)),
+)
 
 private object ClipsViewAtIndexFingerprint : Fingerprint(
     strings = listOf("ClipsViewPagerImpl_getViewAtIndex"),
@@ -43,7 +55,7 @@ val disableReelsScrollingPatch = bytecodePatch(
         "while keeping the opened video playable.",
     default = true,
 ) {
-    compatibleWith(COMPATIBILITY_INSTAGRAM)
+    compatibleWith(COMPATIBILITY_INSTAGRAM, FEURSTAGRAM_CLONE)
     extendWith(EXTENSION)
 
     execute {
