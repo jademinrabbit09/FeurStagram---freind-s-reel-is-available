@@ -143,6 +143,8 @@ class ReleasePolicyTest(unittest.TestCase):
             broken = copy.deepcopy(meta); broken[key] = val
             with self.subTest(key=key), self.assertRaises(policy.PolicyError):
                 policy.validate_apk_identity(broken, m)
+        meta['markers']['feur.personal.unexpected']='wrong build'
+        with self.assertRaises(policy.PolicyError): policy.validate_apk_identity(meta,m)
 
 
 class GitSynchronizationTest(unittest.TestCase):

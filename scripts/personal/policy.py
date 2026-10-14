@@ -84,7 +84,7 @@ def verify_file(path, asset):
     require(sha256(path) == asset['sha256'], 'APK SHA256 mismatch')
 
 
-def validate_patch_report(r, c, input_package, input_version, mode='full', required_defaults=()):
+def validate_patch_report(r, c, input_package, input_version, mode='full', required_defaults=(), cli_signing=True):
     try:
         require(r['packageName'] == input_package and r['packageVersion'] == input_version,
                 'Patching report is for another input APK')
@@ -100,7 +100,7 @@ def validate_patch_report(r, c, input_package, input_version, mode='full', requi
         require(not counts['Debug bridge'], 'Development bridge may not ship')
         # CLI can omit top-level success: actual stages, names and failures are authoritative.
         stages = r['patchingSteps']
-        for name in ('PATCHING', 'REBUILDING', 'SIGNING'):
+        for name in (('PATCHING', 'REBUILDING', 'SIGNING') if cli_signing else ('PATCHING', 'REBUILDING')):
             matches = [x for x in stages if x.get('step') == name]
             require(len(matches) == 1 and matches[0].get('success') is True, f'Failed/missing APK stage: {name}')
     except (KeyError, TypeError) as error:
@@ -119,6 +119,7 @@ def validate_apk_identity(meta, m):
         require(meta.get(key) == m['apk'][key], f'Archive {key} mismatch')
     require(meta.get('signerSha256') == m['signerSha256'], 'Archive signer is incompatible')
     expected = expected_markers(m)
+    require(set(meta.get('markers',{}))==set(expected), 'Archive personal metadata set differs from release identity')
     for key, value in expected.items():
         require(meta.get('markers', {}).get(key) == value, f'Missing/wrong APK marker: {key}')
 
@@ -168,3 +169,13 @@ def check_personal_sources(root):
         item = json.loads(record.read_text(encoding='utf-8'))
         require(item.get('status') not in ('conflict', 'blocked'), f'Unresolved upstream candidate: {record.name}')
     return True
+
+
+def validate_candidate_manifest(m, c, minimum_version_code=None):
+    # Candidates can carry pending gates, but malformed or missing gate values still fail.
+    import copy
+    clone = copy.deepcopy(m)
+    for name in ('sourceCi', 'patches', 'dex', 'device'):
+        require(type(m.get('checks', {}).get(name)) is bool, f'Malformed candidate gate: {name}')
+        clone['checks'][name] = True
+    validate_manifest(clone, c, minimum_version_code)

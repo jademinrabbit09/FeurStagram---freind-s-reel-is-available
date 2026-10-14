@@ -21,9 +21,15 @@
     "Personal build identity"
   ],
   "required_upstream_patches": [
-    "Network content blocking",
     "Feed item filtering",
-    "Settings entry point"
+    "Force SDR display",
+    "Install-packages permission",
+    "Limit feed to following profiles",
+    "Network content blocking",
+    "Popup hiding",
+    "Restart relay",
+    "Settings entry point",
+    "Signature check bypass"
   ],
   "cli": {
     "version": "1.18.1",

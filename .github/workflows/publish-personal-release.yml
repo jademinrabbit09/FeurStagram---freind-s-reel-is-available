@@ -1,0 +1,61 @@
+name: Publish personal release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing validated personal draft release tag
+        required: true
+        type: string
+      apk_sha256:
+        description: SHA256 of the exact APK that you tested and approved
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: personal-release-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'jademinrabbit09/FeurStagram---freind-s-reel-is-available' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: personal-release
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out the reviewed publication controller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up Java 21
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android archive verification tools
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null
+          set -o pipefail
+          sdkmanager --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+          printf '%s\n' "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: Fetch hash-pinned official Morphe CLI
+        run: python scripts/personal/fetch_tools.py
+      - name: Reverify the draft and publish after environment approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PERSONAL_TAG: ${{ inputs.tag }}
+          APK_SHA256: ${{ inputs.apk_sha256 }}
+        run: python scripts/personal/publish_release.py --tag "$PERSONAL_TAG" --apk-sha256 "$APK_SHA256" --publish --ci-required
+        # Controller also requires a configured required-reviewer rule. A
+        # workflow-created environment without protection must fail closed.
