@@ -25,3 +25,10 @@ local.properties
 
 # OS
 .DS_Store
+
+# Personal maintenance outputs and secrets
+__pycache__/
+*.pyc
+*.p12
+*.pfx
+.personal-local/
