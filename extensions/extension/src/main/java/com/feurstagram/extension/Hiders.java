@@ -22,7 +22,7 @@ public final class Hiders {
         if (root == null) return;
         ViewTreeObserver observer = root.getViewTreeObserver();
         // Notes tray, Instants entry-points.
-        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "block_notes", "cf_hub_recycler_view"));
+        observer.addOnGlobalLayoutListener(new VisibilityHider(root, "block_notes", false, false, null, "cf_hub_recycler_view"));
         observer.addOnGlobalLayoutListener(new VisibilityHider(root, "block_instants",
                 "creation_entrypoint", "direct_quick_snap_consumption_preview"));
         // Notifications ("heart") button in the feed header. Opt-in (default visible).

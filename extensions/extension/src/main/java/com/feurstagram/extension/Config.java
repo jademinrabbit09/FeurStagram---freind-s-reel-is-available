@@ -102,9 +102,9 @@ public final class Config {
         prefs.edit().putBoolean("hardcore_mode", true).apply();
     }
 
-    /** Whether to check GitHub for a newer release on launch. On by default. */
+    /** Whether to check the personal GitHub repository on launch. Off by default. */
     public static boolean isAutoUpdateEnabled() {
-        return getBlocked("auto_update", true);
+        return getBlocked("auto_update", false);
     }
 
     /**
@@ -137,7 +137,7 @@ public final class Config {
     public static boolean isFriendsLaneBlocked() { return getBlocked("block_friends_lane", true); }
     public static boolean isStoriesBlocked()   { return getBlocked("block_stories", false); }
     public static boolean isInstantsBlocked()  { return getBlocked("block_instants", true); }
-    public static boolean isNotesBlocked()     { return getBlocked("block_notes", true); }
+    public static boolean isNotesBlocked()     { return getBlocked("block_notes", false); }
     public static boolean isSuggestedBlocked() { return getBlocked("block_suggested", true); }
     public static boolean isAdsBlocked()       { return getBlocked("block_ads", true); }
 

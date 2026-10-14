@@ -1,5 +1,7 @@
 package com.feurstagram.extension;
 
+import com.feurstagram.extension.personal.PersonalUpdateChecker;
+
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
@@ -113,8 +115,8 @@ public final class Settings {
         Context activity = getActivityContext(tabBar);
         // The follow card comes first after an install or update; "What's new"
         // waits until it is dismissed.
-        FollowPrompt.maybeShow(activity, () -> UpdateChecker.checkWhatsNew(activity));
-        UpdateChecker.check(activity);
+        FollowPrompt.maybeShow(activity, () -> PersonalUpdateChecker.checkWhatsNew(activity));
+        PersonalUpdateChecker.check(activity);
     }
 
     /** Unwrap a view's context down to the hosting Activity when possible. */
@@ -481,7 +483,7 @@ public final class Settings {
         sealGroup(context, updates);
 
         Button checkUpdate = makeButton(context, "Check for updates", SURFACE_CONTAINER_HIGH, ON_SURFACE, true);
-        checkUpdate.setOnClickListener(v -> UpdateChecker.checkNow(context));
+        checkUpdate.setOnClickListener(v -> PersonalUpdateChecker.checkNow(context));
         column.addView(checkUpdate, stackedButtonParams(context, 12));
 
         addSectionLabel(context, column, "Support");

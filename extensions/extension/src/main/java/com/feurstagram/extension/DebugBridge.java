@@ -1,5 +1,7 @@
 package com.feurstagram.extension;
 
+import com.feurstagram.extension.personal.PersonalUpdateChecker;
+
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -338,9 +340,9 @@ public final class DebugBridge {
         if (tabBar == null) return "ERROR no tab bar (open the app first)";
         tabBar.post(() -> {
             Context activity = Settings.getActivityContext(tabBar);
-            if (activity != null) UpdateChecker.checkNow(activity);
+            if (activity != null) PersonalUpdateChecker.checkNow(activity);
         });
-        return "update check started (pretending " + PRETEND_VERSION + " is installed)";
+        return "personal update check started (using the real installed version and signer)";
     }
 
     /**
@@ -353,7 +355,7 @@ public final class DebugBridge {
         if (tabBar == null) return "ERROR no tab bar (open the app first)";
         tabBar.post(() -> {
             Context activity = Settings.getActivityContext(tabBar);
-            if (activity != null) UpdateChecker.showLatestNotes(activity);
+            if (activity != null) PersonalUpdateChecker.showLatestNotes(activity);
         });
         return "showing latest release notes";
     }
