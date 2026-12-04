@@ -13,6 +13,7 @@ public class InspectPersonalDex {
     static final String CONFIG="Lcom/feurstagram/extension/Config;";
     static final String BLOCK="Lcom/feurstagram/extension/Block;";
     static final String PERSONAL="Lcom/feurstagram/extension/personal/PersonalUpdateChecker;";
+    static final String EXTENSION="Lcom/feurstagram/extension/";
     static void require(boolean ok,String message){if(!ok)throw new IllegalStateException(message);}
     static List<String> refs(Method m){
         List<String> result=new ArrayList<>();
@@ -27,6 +28,7 @@ public class InspectPersonalDex {
     }
     public static void main(String[] args)throws Exception{
         List<Method> pagers=new ArrayList<>(),refreshes=new ArrayList<>();
+        Set<String> staticExtensionCalls=new HashSet<>(), extensionMethodDefinitions=new HashSet<>();
         int network=0,filters=0,personalCalls=0; boolean policy=false;
         try(ZipFile apk=new ZipFile(args[0])){
             for(var entry:Collections.list(apk.entries())){
@@ -36,6 +38,18 @@ public class InspectPersonalDex {
                     if(type.getType().equals("Lcom/feurstagram/extension/personal/UpdatePolicy;"))policy=true;
                     for(Method method:type.getMethods()){
                         List<String> references=refs(method);
+                        if(type.getType().startsWith(EXTENSION)) {
+                            extensionMethodDefinitions.add(method.toString());
+                        } else if(method.getImplementation()!=null) {
+                            for(var instruction:method.getImplementation().getInstructions()) {
+                                if(instruction.getOpcode().name().startsWith("INVOKE_STATIC")
+                                        && instruction instanceof ReferenceInstruction ref
+                                        && ref.getReference() instanceof MethodReference called
+                                        && called.getDefiningClass().startsWith(EXTENSION)) {
+                                    staticExtensionCalls.add(called.toString());
+                                }
+                            }
+                        }
                         if(references.contains("ClipsViewPagerImpl_getViewAtIndex") && method.getParameterTypes().equals(List.of("I"))
                            && method.getReturnType().equals("Landroid/view/View;"))pagers.add(method);
                         if(type.getType().equals("Linstagram/features/clips/viewer/ui/ClipsSwipeRefreshLayout;")
@@ -62,6 +76,8 @@ public class InspectPersonalDex {
         require(refs(pagers.get(0)).contains("Landroidx/viewpager2/widget/ViewPager2;->setUserInputEnabled(Z)V"),"Pager input guard absent");
         require(network>0 && filters>0,"Inherited network/feed filtering hooks absent");
         require(policy && personalCalls>=3,"Personal updater runtime missing or not wired");
+        staticExtensionCalls.removeAll(extensionMethodDefinitions);
+        require(staticExtensionCalls.isEmpty(),"App hook targets missing after overlay: "+staticExtensionCalls);
         if(args.length>1)Files.writeString(Path.of(args[1]),"reelsPager=true\nreelsRefresh=true\nupstreamNetwork="+network+"\nupstreamFilter="+filters+"\npersonalUpdater=true\npersonalCalls="+personalCalls+"\n");
         System.out.println("PASS: actual Clips guards, inherited filters and personal updater call sites in final APK DEX");
     }

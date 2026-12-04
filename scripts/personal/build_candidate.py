@@ -16,6 +16,7 @@ from scripts.personal import policy
 from scripts.personal.policy import PolicyError, require, sha256
 from scripts.personal.sync_upstream import GitHub
 from scripts.personal.verify_apk import inspect_apk, sdk_tools
+from scripts.personal.clone_overlay import prepare_overlay
 
 
 def validate_input(meta, state, c, version_code, published_floor, mode):
@@ -204,7 +205,10 @@ def prepare_candidate(args, api=None):
             and inventory.get('sourceDirty') is False, 'Compiled inventory is stale or from dirty/different source')
     defaults = [p['name'] for p in inventory['patches'] if p['default'] is True]
     require('Debug bridge' not in defaults, 'Debug bridge may not be a default')
-    patch_output = run(patch_command(cli, bundle, apk, out, args.mode, c, args.java_home), env=env)
+    patch_input = apk
+    if args.mode == 'upstream-clone':
+        patch_input = prepare_overlay(apk, args.input_sha256, cli, out / 'clone-overlay', args.java_home)
+    patch_output = run(patch_command(cli, bundle, patch_input, out, args.mode, c, args.java_home), env=env)
     (out / 'patch.log').write_text(patch_output, encoding='utf-8')
     report = json.loads((out / 'patch-report.json').read_text(encoding='utf-8'))
     policy.validate_patch_report(report, c, meta['package'], meta['versionName'], args.mode, defaults, cli_signing=False)
