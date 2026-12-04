@@ -54,6 +54,70 @@ public final class Config {
         return prefs == null ? defaultValue : prefs.getBoolean(key, defaultValue);
     }
 
+    /** A surface's stored block, with its default: what the settings show and save. */
+    public static boolean storedBlocked(String key) {
+        String def = SURFACE_DEFAULTS.get(key);
+        return getBlocked(key, def == null || Boolean.parseBoolean(def));
+    }
+
+    /** What the app applies: the stored block, unless the unlock timer opens it now. */
+    private static boolean effective(String key) {
+        return storedBlocked(key) && !Timer.unlocks(key);
+    }
+
+    private static final java.util.Map<String, String> SURFACE_DEFAULTS = new java.util.HashMap<>();
+    static {
+        String[][] defaults = {
+                {"block_feed", "true"},
+                {"block_explore", "true"},
+                {"block_reels", "true"},
+                {"block_friends_lane", "true"},
+                {"block_stories", "false"},
+                {"block_instants", "true"},
+                {"block_notes", "false"},
+                {"block_suggested", "true"},
+                {"block_ads", "true"},
+                {"block_comments", "false"},
+                {"block_notifications", "false"},
+                {"block_threads", "true"},
+        };
+        for (String[] entry : defaults) SURFACE_DEFAULTS.put(entry[0], entry[1]);
+    }
+
+    static long getLong(String key, long def) {
+        SharedPreferences prefs = prefs();
+        try {
+            return prefs == null ? def : prefs.getLong(key, def);
+        } catch (ClassCastException e) {
+            return def;
+        }
+    }
+
+    static void putLong(String key, long value) {
+        SharedPreferences prefs = prefs();
+        if (prefs != null) prefs.edit().putLong(key, value).apply();
+    }
+
+    static String getString(String key, String def) {
+        SharedPreferences prefs = prefs();
+        try {
+            return prefs == null ? def : prefs.getString(key, def);
+        } catch (ClassCastException e) {
+            return def;
+        }
+    }
+
+    static void putString(String key, String value) {
+        SharedPreferences prefs = prefs();
+        if (prefs != null) prefs.edit().putString(key, value).apply();
+    }
+
+    /** A plain boolean write, outside the permanent lock's surface rules. */
+    static void putBoolean(String key, boolean value) {
+        SharedPreferences prefs = prefs();
+        if (prefs != null) prefs.edit().putBoolean(key, value).apply();
+    }
+
     public static void setBlocked(String key, boolean value) {
         // Hardcore lock only forbids *revealing* a surface. Hiding one is always
         // allowed so users can still tighten. A surface may be revealed only when
@@ -76,16 +140,27 @@ public final class Config {
      * navigation-bar icons. The nav icons are cosmetic, but hiding one is how
      * people cut off a surface they keep falling back into (the Direct tab's
      * search behaves like Explore), so leaving them freely re-enabled defeated
-     * the lock — issue #93.
+     * the lock — issue #93. "Following feed only" counts too: it is what keeps the
+     * ranked feed away for people who keep the feed itself — issue #150.
      */
     public static boolean isLockable(String key) {
-        return key != null && (key.startsWith("block_") || key.startsWith("nav_show_"));
+        if (key == null || UNLOCKED_KEYS.contains(key)) return false;
+        return key.startsWith("block_") || key.startsWith("nav_show_")
+                || "limit_following_feed".equals(key);
     }
 
     /**
+     * block_* keys the permanent lock leaves alone: privacy choices, not
+     * distractions, so they stay reversible.
+     */
+    private static final java.util.Set<String> UNLOCKED_KEYS = new java.util.HashSet<>(
+            java.util.Arrays.asList("block_telemetry"));
+
+    /**
      * Whether this value leaves the surface hidden. The two families store
-     * opposite polarities: {@code block_*} is true when hidden, {@code nav_show_*}
-     * is true when shown.
+     * opposite polarities: {@code block_*} (and {@code limit_following_feed}, which
+     * hides the ranked feed) is true when hidden, {@code nav_show_*} is true when
+     * shown.
      */
     public static boolean hidesSurface(String key, boolean value) {
         if (key == null) return false;
@@ -115,18 +190,21 @@ public final class Config {
      */
     public static boolean isForceSdr() { return getBlocked("force_sdr", true); }
 
+    /** Whether Instagram is drawn in grayscale ({@link Grayscale}). Off by default; not a surface. */
+    public static boolean isGrayscale() { return getBlocked("grayscale", false); }
+
     /**
      * Whether the home feed is restricted to accounts you follow (chronological
-     * "Following" feed) instead of the recommended feed. Off by default. Not a
-     * block_* surface, so the permanent lock never freezes it.
+     * "Following" feed) instead of the recommended feed. Off by default. The
+     * permanent lock freezes it once it is on (see {@link #isLockable}).
      */
     public static boolean isFollowingFeedOnly() {
         return getBlocked("limit_following_feed", false);
     }
 
-    public static boolean isFeedBlocked()      { return getBlocked("block_feed", true); }
-    public static boolean isExploreBlocked()   { return getBlocked("block_explore", true); }
-    public static boolean isReelsBlocked()     { return getBlocked("block_reels", true); }
+    public static boolean isFeedBlocked()      { return effective("block_feed"); }
+    public static boolean isExploreBlocked()   { return effective("block_explore"); }
+    public static boolean isReelsBlocked()     { return effective("block_reels"); }
     /**
      * Whether the "Friends" tab and its avatar facepile are hidden from the Reels
      * viewer's header. On by default: Instagram gates that entry point behind a
@@ -134,19 +212,32 @@ public final class Config {
      * reachable from an internal developer menu, so the only way out is to drop
      * it from the view tree — issue #94.
      */
-    public static boolean isFriendsLaneBlocked() { return getBlocked("block_friends_lane", true); }
-    public static boolean isStoriesBlocked()   { return getBlocked("block_stories", false); }
-    public static boolean isInstantsBlocked()  { return getBlocked("block_instants", true); }
-    public static boolean isNotesBlocked()     { return getBlocked("block_notes", false); }
-    public static boolean isSuggestedBlocked() { return getBlocked("block_suggested", true); }
-    public static boolean isAdsBlocked()       { return getBlocked("block_ads", true); }
+    public static boolean isFriendsLaneBlocked() { return effective("block_friends_lane"); }
+    public static boolean isStoriesBlocked()   { return effective("block_stories"); }
+    public static boolean isInstantsBlocked()  { return effective("block_instants"); }
+    public static boolean isNotesBlocked()     { return effective("block_notes"); }
+    public static boolean isSuggestedBlocked() { return effective("block_suggested"); }
+    public static boolean isAdsBlocked()       { return effective("block_ads"); }
+    /** Comment buttons, counts and lists ({@link Comments}). Off by default. */
+    public static boolean isCommentsBlocked()  { return effective("block_comments"); }
+
+    /**
+     * Whether Instagram's analytics uploads are cancelled ({@link Block#onRequest}).
+     * On by default, for new installs and for updates alike (the key was never
+     * stored before). Not a surface: the permanent lock never freezes it, so it can
+     * always be turned back off.
+     */
+    public static boolean isTelemetryBlocked() { return getBlocked("block_telemetry", true); }
 
     /**
      * Whether the notifications ("heart") button in the feed header is hidden.
      * Off by default: it's an opt-in distraction cut, and people expect their
      * notifications entry-point to still be there after an update.
      */
-    public static boolean isNotificationsButtonBlocked() { return getBlocked("block_notifications", false); }
+    public static boolean isNotificationsButtonBlocked() { return effective("block_notifications"); }
+
+    /** Whether the Threads button in the profile header is hidden. On by default. */
+    public static boolean isThreadsButtonBlocked() { return effective("block_threads"); }
 
     /**
      * Whether Instagram's popups (its own toasts: "Couldn't refresh feed",
@@ -161,12 +252,48 @@ public final class Config {
     /**
      * Bottom-navigation icon visibility, stored per tab as {@code nav_show_<tab>}
      * (true = shown). Independent of the content blocks, so hiding the Reels
-     * *icon* is decoupled from blocking Reels *content*. Home is deliberately not
-     * configurable: long-pressing it is the only Settings entry point, so it must
-     * stay present and tappable. Reels defaults to hidden to preserve the previous
-     * behaviour (blocking reels used to also hide the tab).
+     * *icon* is decoupled from blocking Reels *content*. Reels defaults to hidden
+     * to preserve the previous behaviour (blocking reels used to also hide the tab).
      */
     public static boolean isReelsTabShown() { return getBlocked("nav_show_reels", false); }
+
+    /**
+     * Whether the Home icon is on the bar (issue #127). Long-pressing a tab is the
+     * only way into the settings: with Home hidden the gesture moves to the first
+     * icon left on the bar, so Home only goes once another icon is there to take
+     * it over — hiding every icon keeps Home, or the settings would be unreachable.
+     */
+    public static boolean isHomeTabShown() {
+        if (isQuoicouviewEnabled()) return false; // Messages, always shown, takes over
+        if (getBlocked("nav_show_home", true)) return true;
+        for (String key : NAV_KEYS) {
+            if (!"nav_show_home".equals(key) && getBlocked(key, navDefault(key))) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Quoicouview mode (experimental, off by default): Messages is the main page,
+     * with the stories tray on top of it, and Home is off. While it is on, Home
+     * counts as hidden, Messages as shown and the landing page is Messages,
+     * whatever their own settings say; those are kept and apply again once the
+     * mode is turned off. Not a block_* surface, so the permanent lock does not
+     * freeze it, but it cannot bring back a Messages icon the lock keeps hidden:
+     * the mode simply does not apply then. See {@link Quoicouview}.
+     */
+    public static boolean isQuoicouviewEnabled() {
+        return getBlocked("quoicouview_mode", false) && isQuoicouviewAvailable();
+    }
+
+    /** False while the permanent lock keeps the Messages icon hidden. */
+    public static boolean isQuoicouviewAvailable() {
+        return !(isHardcoreMode() && !getBlocked("nav_show_direct", true));
+    }
+
+    /** Whether the card presenting Quoicouview mode has been shown on this installation. */
+    public static boolean isQuoicouviewIntroShown() { return getBlocked("quoicouview_intro_shown", false); }
+
+    public static void setQuoicouviewIntroShown() { setBlocked("quoicouview_intro_shown", true); }
 
     /**
      * Whether the first-run coach mark (long-press Home to open settings) has
@@ -179,7 +306,7 @@ public final class Config {
 
     /** Navigation-bar icons, with the default the getters use (true = shown). */
     private static final String[] NAV_KEYS = {
-            "nav_show_search", "nav_show_reels", "nav_show_create",
+            "nav_show_home", "nav_show_search", "nav_show_reels", "nav_show_create",
             "nav_show_direct", "nav_show_profile",
     };
 
@@ -190,14 +317,35 @@ public final class Config {
 
     /** Whether the bottom-bar icon for a {@code nav_show_*} key is currently shown. */
     public static boolean isNavTabShown(String navKey) {
+        // A running unlock session also brings back the icon of what it opens.
+        if ("nav_show_reels".equals(navKey) && Timer.unlocks("block_reels")) return true;
+        if ("nav_show_search".equals(navKey) && Timer.unlocks("block_explore")) return true;
+        if ("nav_show_home".equals(navKey) && Timer.unlocks("block_feed") && !isQuoicouviewEnabled()) return true;
+        if ("nav_show_home".equals(navKey)) return isHomeTabShown();
+        if ("nav_show_direct".equals(navKey) && isQuoicouviewEnabled()) return true;
         return getBlocked(navKey, navDefault(navKey));
+    }
+
+    /** The {@code nav_show_*} key behind a bottom-bar tab's resource name, or null. */
+    public static String navKeyForTab(String tab) {
+        if (tab == null) return null;
+        switch (tab) {
+            case "feed_tab": return "nav_show_home";
+            case "search_tab": return "nav_show_search";
+            case "clips_tab": return "nav_show_reels";
+            case "creation_tab": return "nav_show_create";
+            case "direct_tab": return "nav_show_direct";
+            case "profile_tab": return "nav_show_profile";
+            default: return null;
+        }
     }
 
     /**
      * The {@code nav_show_*} key whose icon a landing page rides on, or null for
-     * "home" (whose tab is never configurable) and for anything unrecognised.
+     * anything unrecognised.
      */
     public static String navKeyForLanding(String landing) {
+        if ("home".equals(landing)) return "nav_show_home";
         if ("search".equals(landing)) return "nav_show_search";
         if ("direct".equals(landing)) return "nav_show_direct";
         if ("profile".equals(landing)) return "nav_show_profile";
@@ -212,6 +360,7 @@ public final class Config {
      * candidate, lock or no lock.
      */
     public static boolean isLandingAvailable(String landing) {
+        if (isQuoicouviewEnabled()) return "direct".equals(landing);
         String navKey = navKeyForLanding(landing);
         return navKey == null || isNavTabShown(navKey);
     }
@@ -219,15 +368,17 @@ public final class Config {
     /** Snapshot every lockable toggle's current value for the permanent lock. */
     public static void captureBaseline() {
         HashMap<String, Boolean> baseline = new HashMap<>();
-        baseline.put("block_feed", isFeedBlocked());
-        baseline.put("block_explore", isExploreBlocked());
-        baseline.put("block_reels", isReelsBlocked());
-        baseline.put("block_friends_lane", isFriendsLaneBlocked());
-        baseline.put("block_stories", isStoriesBlocked());
-        baseline.put("block_instants", isInstantsBlocked());
-        baseline.put("block_notes", isNotesBlocked());
-        baseline.put("block_suggested", isSuggestedBlocked());
-        baseline.put("block_ads", isAdsBlocked());
+        baseline.put("block_feed", storedBlocked("block_feed"));
+        baseline.put("block_explore", storedBlocked("block_explore"));
+        baseline.put("block_reels", storedBlocked("block_reels"));
+        baseline.put("block_friends_lane", storedBlocked("block_friends_lane"));
+        baseline.put("block_stories", storedBlocked("block_stories"));
+        baseline.put("block_instants", storedBlocked("block_instants"));
+        baseline.put("block_notes", storedBlocked("block_notes"));
+        baseline.put("block_suggested", storedBlocked("block_suggested"));
+        baseline.put("block_ads", storedBlocked("block_ads"));
+        baseline.put("block_comments", storedBlocked("block_comments"));
+        baseline.put("limit_following_feed", isFollowingFeedOnly());
         for (String key : NAV_KEYS) {
             baseline.put(key, getBlocked(key, navDefault(key)));
         }
@@ -262,10 +413,12 @@ public final class Config {
      * "search", "direct", "profile".
      */
     public static String getLandingPage() {
+        if (isQuoicouviewEnabled()) return "direct";
         SharedPreferences prefs = prefs();
         String stored = prefs == null ? "home" : prefs.getString("landing_page", "home");
         // The stored choice is kept as-is so re-showing the tab restores it, but a
-        // landing page whose tab is hidden right now falls back to the home feed.
+        // landing page whose tab is hidden right now falls back to "home": the home
+        // feed, or with the Home icon hidden too, the first icon on the bar.
         return isLandingAvailable(stored) ? stored : "home";
     }
 
@@ -293,9 +446,38 @@ public final class Config {
     }
 
     /**
+     * Tag of the newest release the last update check found ahead of the running
+     * version ("v456-0-0-24-78"), or null when the check found nothing newer. Drives
+     * the red dot on the settings tab between launches.
+     */
+    public static String getLatestKnownRelease() {
+        SharedPreferences prefs = prefs();
+        return prefs == null ? null : prefs.getString("latest_known_release", null);
+    }
+
+    public static void setLatestKnownRelease(String tag) {
+        SharedPreferences prefs = prefs();
+        if (prefs == null) return;
+        if (tag == null) prefs.edit().remove("latest_known_release").apply();
+        else prefs.edit().putString("latest_known_release", tag).apply();
+    }
+
+    /** Local day (yyyyddd) the "Update available" page was last shown, or 0. */
+    public static int getUpdatePromptDay() {
+        SharedPreferences prefs = prefs();
+        return prefs == null ? 0 : prefs.getInt("update_prompt_day", 0);
+    }
+
+    public static void setUpdatePromptDay(int day) {
+        SharedPreferences prefs = prefs();
+        if (prefs == null) return;
+        prefs.edit().putInt("update_prompt_day", day).apply();
+    }
+
+    /**
      * The package {@code lastUpdateTime} the "follow the official account" card was
-     * last shown for, or 0 if never. A different value on launch means the app was
-     * installed or updated since, so the card is due again.
+     * last shown for, or 0 if never. Kept so a fresh install that dies before the
+     * card was dismissed does not ask twice for the same install.
      */
     public static long getFollowPromptShownFor() {
         SharedPreferences prefs = prefs();
@@ -306,6 +488,17 @@ public final class Config {
         SharedPreferences prefs = prefs();
         if (prefs == null) return;
         prefs.edit().putLong("follow_prompt_update_time", updateTime).apply();
+    }
+
+    /** A follow-button click is an installation-wide choice, independent of updates. */
+    public static boolean hasFollowedOfficialAccount() {
+        return getBlocked("official_account_follow_clicked", false);
+    }
+
+    public static void rememberOfficialAccountFollow() {
+        SharedPreferences prefs = prefs();
+        // Persist before opening the deep link, which may immediately stop this activity.
+        if (prefs != null) prefs.edit().putBoolean("official_account_follow_clicked", true).commit();
     }
 
     public static void setNeedsRestart() { sNeedsRestart = true; }

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "release_id": 464301369,
+  "tag": "v457-0-0-55-73",
+  "commit": "4b6acaed96e3cbd383a48a036cdc899ce5407582",
+  "previous_upstream_commit": "3e02bcc99e874b5195b90e0a1748a4a218f822ba",
+  "previous_source_commit": "9da48c668e6133610a8b8a0b416ac088d1312f55",
+  "branch": "codex/upstream-464301369",
+  "status": "resolved",
+  "conflicts": [
+    ".gitignore",
+    "Readme.md",
+    "extensions/extension/src/main/java/com/feurstagram/extension/Config.java",
+    "extensions/extension/src/main/java/com/feurstagram/extension/Hiders.java",
+    "extensions/extension/src/main/java/com/feurstagram/extension/Settings.java"
+  ],
+  "release_url": "https://github.com/jean-voila/FeurStagram/releases/tag/v457-0-0-55-73",
+  "comparison": "Preserved the new Config surface model, Notes tray hook and Settings pages. Kept Notes visible by default and routed updates and profile badges through the personal updater."
+}

@@ -27,8 +27,7 @@
 | 개인 패치 버전 | `2.0.0` |
 | 설치된 버전 코드 하한 | `385611395` |
 | 업스트림 | `jean-voila/FeurStagram` |
-| 업스트림 기준 태그 | `v451-0-0-20-80` |
-| 태그의 정확한 커밋 | `3e02bcc99e874b5195b90e0a1748a4a218f822ba` |
+| 업스트림 기준과 태그 커밋 | [저장소의 업스트림 상태](custom/upstream-state.json) |
 
 새 APK의 `versionCode`는 설치된 하한, 입력 APK 코드와 이전 공개 stable 코드보다 모두 커야 합니다. `versionName`은 `<기본 Instagram 버전>-personal.2.0.0` 형식이며, 릴리스 태그는 `personal-<업스트림 태그>-r<versionCode>`입니다. 같은 패키지와 같은 기존 키를 사용해 업데이트 설치를 이어갑니다.
 

@@ -28,7 +28,7 @@ local.properties
 
 # Personal maintenance outputs and secrets
 __pycache__/
-*.pyc
+*.py[cod]
 *.p12
 *.pfx
 .personal-local/

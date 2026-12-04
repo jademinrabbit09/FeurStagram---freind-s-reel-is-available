@@ -163,7 +163,7 @@ def check_personal_sources(root):
         if file.name == 'UpdateChecker.java':
             continue
         text = file.read_text(encoding='utf-8')
-        require(not re.search(r'(?<!Personal)UpdateChecker\.(?:check|checkNow|checkWhatsNew|showLatestNotes)\s*\(',text),
+        require(not re.search(r'\bUpdateChecker\.[A-Za-z_$][\w$]*\s*\(',text),
                 f'Official updater is still called from {file.relative_to(root)}')
     for record in (root/'custom/updates').glob('*.json') if (root/'custom/updates').exists() else ():
         item = json.loads(record.read_text(encoding='utf-8'))

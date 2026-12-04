@@ -23,6 +23,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.feurstagram.extension.Config;
+import com.feurstagram.extension.ProfileSettingsButton;
 import com.feurstagram.extension.Settings;
 
 import org.json.JSONArray;
@@ -56,8 +57,16 @@ public final class PersonalUpdateChecker {
     private static final AtomicBoolean CHECKING = new AtomicBoolean();
     private static final AtomicBoolean INSTALLING = new AtomicBoolean();
     private static final int JSON_LIMIT = 1048576;
+    private static volatile boolean updatePending;
 
     private PersonalUpdateChecker() {}
+
+    public static boolean isUpdatePending() { return updatePending; }
+
+    private static void setUpdatePending(boolean pending) {
+        updatePending = pending;
+        ProfileSettingsButton.refreshBadges();
+    }
 
     /** Optional check once per process; it can only show an approval dialog. */
     public static void check(Context context) {
@@ -81,13 +90,16 @@ public final class PersonalUpdateChecker {
             try {
                 Offer offer = loadOffer(API + "latest");
                 if (offer == null) {
+                    setUpdatePending(false);
                     if (manual) toast(context, "No published personal update yet");
                     return;
                 }
                 if (UpdatePolicy.isNewer(offer.candidate, installed(context))) {
+                    setUpdatePending(true);
                     UI.post(() -> approve(context, offer));
-                } else if (manual) {
-                    toast(context, "The installed personal build is up to date");
+                } else {
+                    setUpdatePending(false);
+                    if (manual) toast(context, "The installed personal build is up to date");
                 }
             } catch (Exception rejected) {
                 if (manual) toast(context, "Personal update unavailable: " + reason(rejected));

@@ -42,12 +42,13 @@ public class InspectPersonalDex {
                            && method.getName().equals("onInterceptTouchEvent") && method.getParameterTypes().equals(List.of("Landroid/view/MotionEvent;"))
                            && method.getReturnType().equals("Z"))refreshes.add(method);
                         if(!type.getType().startsWith("Lcom/feurstagram/extension/Block")){
-                            if(references.contains(BLOCK+"->throwIfBlocked(Ljava/net/URI;)V"))network++;
+                            if(references.contains(BLOCK+"->onRequest(Ljava/net/URI;)V")
+                                    || references.contains(BLOCK+"->throwIfBlocked(Ljava/net/URI;)V"))network++;
                             if(references.contains(BLOCK+"->replaceFeedItemType(Ljava/lang/String;)Ljava/lang/String;"))filters++;
                         }
                         if(type.getType().startsWith("Lcom/feurstagram/extension/") && !type.getType().startsWith("Lcom/feurstagram/extension/UpdateChecker")){
                             for(String reference:references){
-                                require(!reference.matches("Lcom/feurstagram/extension/UpdateChecker;->(check|checkNow|checkWhatsNew|showLatestNotes)\\(.*"),
+                                require(!reference.startsWith("Lcom/feurstagram/extension/UpdateChecker;->"),
                                         "Active extension still invokes official updater: "+method);
                                 if(reference.startsWith(PERSONAL+"->"))personalCalls++;
                             }
