@@ -11,6 +11,8 @@ if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.personal.policy import PolicyError, SHA256, config, require
 
+ANDROID_ATTRIBUTE = r'\bA: (?:android:|http://schemas\.android\.com/apk/res/android:)'
+
 
 def parse_badging(output: str) -> dict:
     lines = [line for line in output.splitlines() if line.startswith('package:')]
@@ -25,7 +27,7 @@ def parse_badging(output: str) -> dict:
 
 
 def _string_attribute(line: str, name: str):
-    match = re.search(r'\bA: android:' + re.escape(name) + r'(?:\([^)]*\))?=(.*)', line)
+    match = re.search(ANDROID_ATTRIBUTE + re.escape(name) + r'(?:\([^)]*\))?=(.*)', line)
     if not match:
         return None
     value = re.match(r'\s*("(?:[^"\\]|\\.)*")', match.group(1))
@@ -59,7 +61,7 @@ def parse_manifest_markers(output: str) -> dict:
             # Other application's attributes can be integer values; only personal
             # entries are inspected below, after both attributes have been seen.
             for name in ('name', 'value'):
-                match = re.search(r'\bA: android:' + name + r'(?:\([^)]*\))?=(.*)', line)
+                match = re.search(ANDROID_ATTRIBUTE + name + r'(?:\([^)]*\))?=(.*)', line)
                 if match:
                     require(name not in active, 'Duplicate APK metadata attribute')
                     active[name] = match.group(1)

@@ -75,6 +75,11 @@ class ApkOutputTests(unittest.TestCase):
             'feur.personal.repository': CONFIG['repository'],
             'feur.personal.sourceCommit': 'a' * 40})
 
+    def test_aapt2_full_namespace_uri_preserves_personal_markers(self):
+        full_uri = XML.replace('A: android:', 'A: http://schemas.android.com/apk/res/android:')
+        self.assertEqual(verify_apk.parse_manifest_markers(full_uri),
+                         verify_apk.parse_manifest_markers(XML))
+
     def test_duplicate_non_string_and_incomplete_personal_metadata_fail(self):
         duplicate = XML.replace('feur.personal.sourceCommit', 'feur.personal.repository')
         wrong_type = XML.replace('"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" (Raw: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")', '(type 0x10)0x1')
