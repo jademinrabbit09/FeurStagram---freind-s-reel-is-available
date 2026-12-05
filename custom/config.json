@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "repository": "jademinrabbit09/FeurStagram---freind-s-reel-is-available",
+  "upstream_repository": "jean-voila/FeurStagram",
+  "stable_branch": "main",
+  "package_name": "com.instagram.android.feurstagram",
+  "signer_sha256": "301f3f08b064fc151841e701bfc49c5b2855cefe69b71143c0b8e1d6fc269e54",
+  "patch_version": "2.0.0",
+  "installed_version_code_floor": 385611395,
+  "required_features": [
+    "dm-single-reel",
+    "dm-return",
+    "reels-tab-block",
+    "explore-block",
+    "stories-notes-account-access",
+    "upstream-ad-block"
+  ],
+  "required_personal_patches": [
+    "Disable Reels scrolling",
+    "Personal update safety",
+    "Personal build identity"
+  ],
+  "required_upstream_patches": [
+    "Feed item filtering",
+    "Force SDR display",
+    "Install-packages permission",
+    "Limit feed to following profiles",
+    "Content response filtering",
+    "Popup hiding",
+    "Restart relay",
+    "Settings entry point",
+    "Signature check bypass"
+  ],
+  "cli": {
+    "version": "1.18.1",
+    "sha256": "1b506ab5f03d16a2f65026d5e0e1910d01fc1e2152f21eaeb44ed2f30856597b"
+  },
+  "manifest_asset": "personal-release.json",
+  "apk_asset": "feurstagram-personal-clone.apk"
+}

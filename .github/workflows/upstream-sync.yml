@@ -1,0 +1,42 @@
+name: Sync upstream releases
+
+on:
+  schedule:
+    # 01:23 UTC = 10:23 Asia/Seoul. GitHub schedules may be delayed.
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: personal-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'jademinrabbit09/FeurStagram---freind-s-reel-is-available' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Check out reviewed personal source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Discover exact upstream tag and prepare a draft PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python scripts/personal/sync_upstream.py --apply
+        # The controller explicitly dispatches personal-ci.yml on the candidate
+        # ref. Token-created push/PR events are not a reliable CI trigger.

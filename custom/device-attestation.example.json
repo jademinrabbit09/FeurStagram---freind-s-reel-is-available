@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "apkSha256": "REPLACE_WITH_EXACT_CANDIDATE_SHA256",
+  "sourceCommit": "REPLACE_WITH_EXACT_SOURCE_COMMIT",
+  "package": "com.instagram.android.feurstagram",
+  "versionCode": null,
+  "tester": "",
+  "testedAt": "",
+  "device": "",
+  "results": {
+    "dm_video": null,
+    "dm_audio": null,
+    "dm_swipe_up": null,
+    "dm_swipe_down": null,
+    "dm_return": null,
+    "separate_dm_reel": null,
+    "playback_end": null,
+    "stories": null,
+    "notes": null,
+    "account_search": null,
+    "profile": null,
+    "notifications": null,
+    "reels_tab_block": null,
+    "explore_block": null,
+    "ads_block": null
+  }
+}

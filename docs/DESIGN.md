@@ -131,18 +131,40 @@ cannot.
 the left, control on the right. **The whole row is the touch target**, not just the
 control.
 
+### Section pages
+
+Settings opens on an **overview**: one connected group per area, each row a section with
+Instagram's own outline icon leading, a one-line summary of its current state, and a
+chevron. Tapping a row swaps the column for that section's page inside the same window:
+a back arrow above the headline, the section's rows below, and the same pinned action row,
+so *Done* is always one tap away. Back (key or gesture) returns to the overview rather
+than closing settings.
+
+A section page may open with a **preview** of what its toggles change: the Navigation bar
+page draws the bar's icons in Instagram's live order and redraws them as the switches
+move. A toggle whose target does not exist in this Instagram build (451 has no Create
+tab) is shown disabled.
+
+### Icons
+
+There is still no `res/`, but Instagram ships its own icon set, so Feurstagram borrows
+it: `Settings.igIcon(context, tint, names...)` loads the first of the named drawables
+(`instagram_eye_off_pano_outline_24`, ...) from the host app and tints it. The icons then
+match the rest of Instagram, and a name that disappears in a later build only drops the
+icon. Leading icons are 24dp, `ON_SURFACE`; chevrons 20dp, `ON_SURFACE_VARIANT`.
+
 ### Switches
 
-`android.widget.Switch`, tinted. One trap: **the platform track drawable is
-alpha-blended**, so tinting the track white produces the grey M3 track — the *thumb* is
-what carries the accent.
+`ExpressiveSwitch` draws the Material 3 control in code, with no bundled resources:
+a 52 × 32dp track with a 2dp outline, a 16dp unchecked handle that grows to 24dp
+when checked and 28dp when pressed, and a check mark in the selected handle. The
+track is solid `PRIMARY` when checked, with an `ON_PRIMARY` handle; the unchecked
+track uses `SURFACE_CONTAINER_HIGH` with an `OUTLINE` border and handle.
 
-```java
-toggle.setTrackTintList(buildStateList(PRIMARY, OUTLINE_VARIANT));  // checked, unchecked
-toggle.setThumbTintList(buildStateList(PRIMARY, OUTLINE));
-```
-
-Tinting the thumb dark instead makes the "on" state look like a hole punched in the track.
+The control animates its colour, position and handle size, follows RTL layout,
+and exposes the native switch role and checked state to accessibility. Its
+64 × 48dp view preserves a comfortable target, and the whole row remains tappable.
+Disabled rows still use the shared 0.38 alpha rule.
 
 ### Single choice
 

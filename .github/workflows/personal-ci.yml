@@ -1,0 +1,99 @@
+name: Personal CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'codex/**'
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  source:
+    name: Personal source tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up Java 21
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run Python fixtures and Java update policy tests
+        run: python scripts/personal/verify_source.py --unit-only
+
+  gradle:
+    name: Personal compiled patches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GITHUB_TOKEN: ${{ secrets.MORPHE_PACKAGES_TOKEN }}
+      GITHUB_ACTOR: ${{ github.repository_owner }}
+    steps:
+      - name: Require Morphe package registry credentials
+        run: |
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo '::error::MORPHE_PACKAGES_TOKEN is required (classic PAT with read:packages); compiled patch verification has not run.'
+            exit 1
+          fi
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Set up Java 21
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Restore Gradle dependencies and validate the wrapper
+        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Install Android 36 tools
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null
+          set -o pipefail
+          sdkmanager --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+          printf '%s\n' "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: Fetch hash-pinned official Morphe CLI
+        run: python scripts/personal/fetch_tools.py
+      - name: Compile and verify real patch registration and DEX guards
+        run: python scripts/personal/verify_source.py --gradle --cli tools/morphe-desktop-1.18.1-all.jar
+      - name: Save patch bundle and source verification evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: personal-source-${{ github.sha }}
+          path: |
+            patches/build/libs/*.mpp
+            build/personal/*.json
+            build/personal/reports/**
+          if-no-files-found: error
+          retention-days: 14
+          # Explicit allowlist: source CI never uploads an Instagram APK or keys.

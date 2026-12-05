@@ -12,13 +12,16 @@
     <meta property="og:url" content="https://jean-voila.github.io/FeurStagram/dfinstagram-alternative/">
     <meta property="og:title" content="A maintained DFInstagram alternative">
     <meta property="og:description" content="Distraction-free Instagram for Android, open source and updated with each Instagram version.">
-    <meta property="og:image" content="https://jean-voila.github.io/FeurStagram/preview.png">
+    <meta property="og:image" content="https://jean-voila.github.io/FeurStagram/assets/brand/open-graph.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="FeurStagram logo on a dark background">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/png" href="../assets/img/icon-256.png">
-    <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" sizes="16x16 32x32 48x48" href="../assets/brand/favicon.ico">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="../assets/brand/favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/brand/apple-touch-icon.png">
+    <link rel="stylesheet" href="../assets/brand/tokens.css">
     <link rel="stylesheet" href="../assets/site.css">
     <script type="application/ld+json">
     [{
@@ -26,11 +29,11 @@
         "@type": "Article",
         "headline": "DFInstagram alternative: maintained and open source",
         "datePublished": "2026-09-13",
-        "dateModified": "2026-09-13",
+        "dateModified": "2026-11-15",
         "inLanguage": "en",
         "image": "https://jean-voila.github.io/FeurStagram/assets/img/after.png",
         "author": { "@type": "Person", "name": "jean-voila", "url": "https://github.com/jean-voila" },
-        "publisher": { "@type": "Organization", "name": "Feurstagram", "logo": { "@type": "ImageObject", "url": "https://jean-voila.github.io/FeurStagram/assets/img/icon-256.png" } },
+        "publisher": { "@type": "Organization", "name": "Feurstagram", "logo": { "@type": "ImageObject", "url": "https://jean-voila.github.io/FeurStagram/assets/brand/app-icon-256.png" } },
         "mainEntityOfPage": "https://jean-voila.github.io/FeurStagram/dfinstagram-alternative/"
     }, {
         "@context": "https://schema.org",
@@ -46,7 +49,7 @@
 <body>
     <header class="site-header">
         <div class="inner">
-            <a class="brand" href="../"><img src="../assets/img/icon-256.webp" alt="" width="28" height="28">Feurstagram</a>
+            <a class="brand" href="../"><img src="../assets/brand/horizontal-paper.svg" alt="FeurStagram" width="807" height="148"></a>
             <nav class="site-nav" aria-label="Main">
                 <a href="../instagram-without-reels/">Instagram without Reels</a>
                 <a href="../how-to-remove-reels-from-instagram-android/">Guides</a>
@@ -62,7 +65,7 @@
         </nav>
 
         <h1>A maintained DFInstagram alternative</h1>
-        <p class="meta">Last updated September 13, 2026 · Android</p>
+        <p class="meta">Last updated November 12, 2026 · Android</p>
 
         <h2>Why Feurstagram exists</h2>
         <p>Feurstagram was started in December 2025 by a DFInstagram user. Keeping a distraction-free build in step with Instagram's frequent updates had become difficult, and DFInstagram had gone a long time without a new version. Rather than wait, the author rebuilt the idea as an open project: patches anyone can read, and a process that can be re-run on every new Instagram release. It has been updated alongside Instagram since then, with 20 releases by September 2026.</p>
@@ -81,12 +84,12 @@
                 <tbody>
                     <tr><td>Source code</td><td class="yes">Public, GPL-3.0</td></tr>
                     <tr><td>Updates</td><td>In-app: checks for a new release on launch, shows the notes, installs it</td></tr>
-                    <tr><td>Blocking method</td><td>Network level: blocked content is never downloaded</td></tr>
+                    <tr><td>Blocking method</td><td>Response filtering: native requests run, blocked content stays hidden</td></tr>
                     <tr><td>Following-only feed</td><td class="yes">Yes, persistent</td></tr>
                     <tr><td>Hide bottom-bar icons</td><td class="yes">Yes, and swipes can't reach hidden tabs</td></tr>
                     <tr><td>Landing screen</td><td>Home, Search, Messages or Profile</td></tr>
                     <tr><td>Permanent lock</td><td class="yes">Yes, optional</td></tr>
-                    <tr><td>Ads and telemetry</td><td>Blocked</td></tr>
+                    <tr><td>Ads</td><td>Blocked</td></tr>
                     <tr><td>Side-by-side install</td><td>Clone APK next to the official app</td></tr>
                     <tr><td>Build it yourself</td><td class="yes">Documented</td></tr>
                 </tbody>
@@ -98,7 +101,7 @@
             <li><strong>Pick a build.</strong> The standard APK uses Instagram's package name, like the official app. If Android refuses to install it over DFInstagram because the signatures differ, uninstall DFInstagram first, or use the <strong>Clone APK</strong>, which installs alongside it.</li>
             <li><strong>Download</strong> the latest <a href="https://github.com/jean-voila/FeurStagram/releases/latest" data-apk="standard">Feurstagram APK</a> from GitHub and install it.</li>
             <li><strong>Log in</strong> to your Instagram account again.</li>
-            <li><strong>Set your blocks</strong> by long-pressing the Home tab. Feed, Reels, Explore and ads are already blocked by default.</li>
+            <li><strong>Set your blocks</strong> with the Feurstagram icon at the top of your profile, next to the menu. Feed, Reels, Explore and ads are already blocked by default.</li>
         </ol>
         <div class="cta">
             <a class="btn btn-primary" href="https://github.com/jean-voila/FeurStagram/releases/latest" data-apk="standard">
