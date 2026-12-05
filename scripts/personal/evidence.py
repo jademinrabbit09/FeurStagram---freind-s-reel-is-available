@@ -11,6 +11,13 @@ def read_json(path):
     return json.loads(Path(path).read_text(encoding='utf-8'))
 
 
+def validate_dex_hooks(dex):
+    for name in ('reelsPager','reelsRefresh','responseFiltering','personalUpdater'):
+        require(dex.get(name) is True,f'Final APK hook unverified: {name}')
+    for name,minimum in [('upstreamNetwork',1),('upstreamFilter',1),('personalCalls',3)]:
+        require(type(dex.get(name)) is int and dex[name]>=minimum,f'Final APK hook missing: {name}')
+
+
 def validate_evidence(folder, c=None, released=False):
     folder=Path(folder); c=c or config()
     m=read_json(folder/c['manifest_asset']); e=read_json(folder/'candidate-evidence.json')
@@ -37,6 +44,13 @@ def validate_evidence(folder, c=None, released=False):
     input_info=e['input']
     require(isinstance(input_info.get('sha256'),str) and SHA256.fullmatch(input_info['sha256']), 'Input hash missing')
     require(isinstance(input_info.get('provenance'),str) and input_info['provenance'].strip(), 'Input provenance missing')
+    base_version = '.'.join(m['upstream']['tag'][1:].split('-')[:5])
+    require(input_info.get('versionName')==base_version
+            and m['apk']['versionName']==base_version+'-personal.'+m['customPatchVersion'],
+            'APK and input versions must match the recorded upstream tag')
+    input_code = input_info.get('versionCode')
+    require(type(input_code) is int and 0 < input_code < m['apk']['versionCode'],
+            'Candidate version must be higher than actual input version')
     if e['mode']=='upstream-clone':
         require(input_info['package']==c['package_name'] and e.get('officialInputVerified') is True,
                 'Overlay base was not a verified official clone')
@@ -47,10 +61,7 @@ def validate_evidence(folder, c=None, released=False):
                           mode=e['mode'],required_defaults=defaults,cli_signing=e['cliSigning'])
     dex=read_json(folder/'dex-report.json')
     require(dex.get('sourceCommit')==m['sourceCommit'] and dex.get('apkSha256')==m['apk']['sha256'], 'DEX report is stale')
-    for name in ('reelsPager','reelsRefresh','personalUpdater'):
-        require(dex.get(name) is True,f'Final APK hook unverified: {name}')
-    for name,minimum in [('upstreamNetwork',1),('upstreamFilter',1),('personalCalls',3)]:
-        require(type(dex.get(name)) is int and dex[name]>=minimum,f'Final APK hook missing: {name}')
+    validate_dex_hooks(dex)
     require(m['checks']['patches'] is True and m['checks']['dex'] is True, 'Candidate application gates are pending')
     if released:
         validate_device_receipt(read_json(folder/'device-attestation.json'),m)

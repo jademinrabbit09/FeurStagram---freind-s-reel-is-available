@@ -32,6 +32,7 @@ public class InspectPersonalDex {
         Set<String> staticExtensionCalls=new HashSet<>(), extensionMethodDefinitions=new HashSet<>();
         int network=0,filters=0,personalCalls=0;
         boolean policy=false, responseFilter=false, uriBridge=false, statusBridge=false;
+        boolean modernRequest=false, headersHook=false, bodyHook=false;
         try(ZipFile apk=new ZipFile(args[0])){
             for(var entry:Collections.list(apk.entries())){
                 if(!entry.getName().matches("classes[0-9]*\\.dex"))continue;
@@ -56,6 +57,9 @@ public class InspectPersonalDex {
                         if(type.getType().startsWith(EXTENSION)) {
                             extensionMethodDefinitions.add(method.toString());
                         } else if(method.getImplementation()!=null) {
+                            modernRequest |= references.contains(BLOCK+"->onRequest(Ljava/net/URI;)V");
+                            headersHook |= references.contains(RESPONSE+"->onResponse(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V");
+                            bodyHook |= references.contains(RESPONSE+"->onBody(Ljava/lang/Object;Ljava/lang/Object;Ljava/nio/ByteBuffer;)Ljava/nio/ByteBuffer;");
                             for(var instruction:method.getImplementation().getInstructions()) {
                                 if(instruction.getOpcode().name().startsWith("INVOKE_STATIC")
                                         && instruction instanceof ReferenceInstruction ref
@@ -90,12 +94,12 @@ public class InspectPersonalDex {
         require(beginsWithGate(pagers.get(0)) && beginsWithGate(refreshes.get(0)),"Reels gates absent at actual method entry");
         require(refs(pagers.get(0)).contains("Landroidx/viewpager2/widget/ViewPager2;->setUserInputEnabled(Z)V"),"Pager input guard absent");
         require(network>0 && filters>0,"Inherited network/feed filtering hooks absent");
-        require(!responseFilter || (uriBridge && statusBridge),
-                "Inherited response filter lost its resolved request URI or HTTP status bridge");
+        require(!(modernRequest || responseFilter) || (headersHook && bodyHook && uriBridge && statusBridge),
+                "Inherited response filter lost its dispatcher, request URI or HTTP status bridge");
         require(policy && personalCalls>=3,"Personal updater runtime missing or not wired");
         staticExtensionCalls.removeAll(extensionMethodDefinitions);
         require(staticExtensionCalls.isEmpty(),"App hook targets missing after overlay: "+staticExtensionCalls);
-        if(args.length>1)Files.writeString(Path.of(args[1]),"reelsPager=true\nreelsRefresh=true\nupstreamNetwork="+network+"\nupstreamFilter="+filters+"\npersonalUpdater=true\npersonalCalls="+personalCalls+"\n");
+        if(args.length>1)Files.writeString(Path.of(args[1]),"reelsPager=true\nreelsRefresh=true\nresponseFiltering=true\nupstreamNetwork="+network+"\nupstreamFilter="+filters+"\npersonalUpdater=true\npersonalCalls="+personalCalls+"\n");
         System.out.println("PASS: actual Clips guards, inherited filters and personal updater call sites in final APK DEX");
     }
 }

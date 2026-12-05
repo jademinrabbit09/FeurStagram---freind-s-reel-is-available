@@ -16,7 +16,7 @@ from scripts.personal import policy
 from scripts.personal.policy import PolicyError, require, sha256
 from scripts.personal.sync_upstream import GitHub
 from scripts.personal.verify_apk import inspect_apk, sdk_tools
-from scripts.personal.clone_overlay import prepare_overlay
+from scripts.personal.clone_overlay import prepare_overlay, verify_preserved_overlay
 
 
 def validate_input(meta, state, c, version_code, published_floor, mode):
@@ -80,7 +80,7 @@ def parse_dex_report(text):
         require(name not in values, 'Duplicate actual DEX inspection field')
         values[name] = value
     result = {}
-    for name in ('reelsPager', 'reelsRefresh', 'personalUpdater'):
+    for name in ('reelsPager', 'reelsRefresh', 'responseFiltering', 'personalUpdater'):
         require(values.get(name) == 'true', f'Final APK DEX verification failed: {name}')
         result[name] = True
     for name, floor in (('upstreamNetwork', 1), ('upstreamFilter', 1), ('personalCalls', 3)):
@@ -222,12 +222,15 @@ def prepare_candidate(args, api=None):
     actual = inspect_apk(final, args.sdk, args.java_home)
     policy.validate_apk_identity(actual, manifest)
     dex = inspect_dex(final, cli, out / 'dex-report.json', source, args.java_home)
+    if official:
+        verify_preserved_overlay(apk, final, cli, out, args.java_home)
     require(sha256(apk) == args.input_sha256 and sha256(bundle) == inventory['mppSha256'], 'Input or compiled bundle changed during patching')
     require(git_head() == source and not source_dirty(), 'Source changed during candidate preparation')
     policy.validate_candidate_manifest(manifest, c, floor)
     artifacts = {name: sha256(out / name) for name in ('patch-report.json', 'patch-inventory.json', 'dex-report.json', 'personal-patches.mpp')}
     evidence = {'schema': 1, 'sourceCommit': source, 'upstream': manifest['upstream'], 'mode': args.mode,
-                'input': {'package': meta['package'], 'versionName': meta['versionName'], 'sha256': args.input_sha256,
+                'input': {'package': meta['package'], 'versionName': meta['versionName'],
+                          'versionCode': meta['versionCode'], 'sha256': args.input_sha256,
                           'provenance': args.input_provenance}, 'apkSha256': manifest['apk']['sha256'],
                 'mppSha256': inventory['mppSha256'], 'versionCode': args.version_code, 'cliSigning': False,
                 'artifacts': artifacts, 'requiredDefaults': defaults, 'officialInputVerified': official is not None}

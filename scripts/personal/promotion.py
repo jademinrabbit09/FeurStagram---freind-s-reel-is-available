@@ -10,7 +10,7 @@ import urllib.request
 from scripts.personal.common import ROOT, check_cli, java_tool, run
 from scripts.personal.policy import (require, SHA256, SHA40, config, validate_manifest,
                                     validate_asset_url, validate_apk_identity, sha256)
-from scripts.personal.evidence import ARTIFACTS, validate_evidence
+from scripts.personal.evidence import ARTIFACTS, validate_dex_hooks, validate_evidence
 from scripts.personal.verify_apk import inspect_apk
 from scripts.personal.verify_source import inspect_bundle
 
@@ -59,6 +59,15 @@ def require_source_ci(api,c,source):
             'Latest exact-commit source CI is pending or failed')
     require(str(latest.get('html_url','')).startswith(f"https://github.com/{c['repository']}/actions/runs/"),
             'Source CI belongs to another repository')
+    run_id, attempt = latest.get('id'), latest.get('run_attempt')
+    require(type(run_id) is int and run_id > 0 and type(attempt) is int and attempt > 0,
+            'Cannot identify exact source CI attempt')
+    details = api.request(f"/repos/{c['repository']}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100")
+    for name in ('Personal source tests', 'Personal compiled patches'):
+        jobs = [job for job in details.get('jobs', []) if job.get('name') == name]
+        require(len(jobs) == 1 and jobs[0].get('head_sha') == source
+                and jobs[0].get('status') == 'completed' and jobs[0].get('conclusion') == 'success',
+                f'Exact source CI did not complete a successful {name} job')
     return latest
 
 
@@ -181,6 +190,7 @@ def reverify_candidate(folder,c,cli,sdk=None,java_home=None,released=False):
     original=json.loads((folder/'patch-inventory.json').read_text(encoding='utf-8'))
     require(inventory['patches']==original['patches'],'Compiled inventory differs from candidate receipt')
     dex=inspect_dex(folder/c['apk_asset'],cli,scratch/'dex.properties',java_home)
+    validate_dex_hooks(dex)
     original=json.loads((folder/'dex-report.json').read_text(encoding='utf-8'))
     require(all(original.get(k)==v for k,v in dex.items()),'Actual APK DEX differs from candidate receipt')
     return m,e

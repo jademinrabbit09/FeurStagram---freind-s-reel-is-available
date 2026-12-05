@@ -51,13 +51,14 @@ public final class Config {
 
     public static boolean getBlocked(String key, boolean defaultValue) {
         SharedPreferences prefs = prefs();
-        return prefs == null ? defaultValue : prefs.getBoolean(key, defaultValue);
+        String surfaceDefault = SURFACE_DEFAULTS.get(key);
+        boolean fallback = surfaceDefault == null ? defaultValue : Boolean.parseBoolean(surfaceDefault);
+        return prefs == null ? fallback : prefs.getBoolean(key, fallback);
     }
 
     /** A surface's stored block, with its default: what the settings show and save. */
     public static boolean storedBlocked(String key) {
-        String def = SURFACE_DEFAULTS.get(key);
-        return getBlocked(key, def == null || Boolean.parseBoolean(def));
+        return getBlocked(key, true);
     }
 
     /** What the app applies: the stored block, unless the unlock timer opens it now. */

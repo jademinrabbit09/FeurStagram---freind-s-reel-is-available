@@ -161,9 +161,10 @@ class CandidateGuardTests(unittest.TestCase):
                 build_candidate.validate_output(root / 'elsewhere', root)
 
     def test_dex_receipt_requires_every_actual_hook(self):
-        text = 'reelsPager=true\nreelsRefresh=true\nupstreamNetwork=2\nupstreamFilter=1\npersonalUpdater=true\npersonalCalls=3\n'
+        text = 'reelsPager=true\nreelsRefresh=true\nresponseFiltering=true\nupstreamNetwork=2\nupstreamFilter=1\npersonalUpdater=true\npersonalCalls=3\n'
         self.assertEqual(build_candidate.parse_dex_report(text)['upstreamNetwork'], 2)
         for broken in [text.replace('reelsPager=true', 'reelsPager=false'),
+                       text.replace('responseFiltering=true', 'responseFiltering=false'),
                        text.replace('upstreamFilter=1', 'upstreamFilter=0'),
                        text.replace('personalCalls=3', 'personalCalls=2'), text + 'reelsPager=true\n']:
             with self.subTest(text=broken), self.assertRaises(policy.PolicyError):
@@ -270,7 +271,7 @@ class CandidatePipelineTests(unittest.TestCase):
 
             def dex_fake(apk_path, cli_path, receipt, commit, java_home=None):
                 result = {'schema': 1, 'sourceCommit': commit, 'apkSha256': policy.sha256(apk_path),
-                          'reelsPager': True, 'reelsRefresh': True, 'upstreamNetwork': 2,
+                          'reelsPager': True, 'reelsRefresh': True, 'responseFiltering': True, 'upstreamNetwork': 2,
                           'upstreamFilter': 1, 'personalUpdater': True, 'personalCalls': 3}
                 Path(receipt).write_text(json.dumps(result))
                 return result
@@ -284,6 +285,7 @@ class CandidatePipelineTests(unittest.TestCase):
                     ('scripts.personal.build_candidate', 'run', run_fake),
                     ('scripts.personal.build_candidate', 'build_bundle', lambda *args: (bundle, 'Gradle fixture output')),
                     ('scripts.personal.build_candidate', 'prepare_overlay', lambda *args, **kwargs: apk),
+                    ('scripts.personal.build_candidate', 'verify_preserved_overlay', lambda *args: None),
                     ('scripts.personal.verify_source', 'inspect_bundle', inventory_fake),
                     ('scripts.personal.build_candidate', 'inspect_dex', dex_fake),
                     ('scripts.personal.promotion', 'published_floor', lambda *args: 385611396)]:

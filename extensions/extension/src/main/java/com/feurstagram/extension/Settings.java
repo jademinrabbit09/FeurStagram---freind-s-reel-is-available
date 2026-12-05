@@ -834,6 +834,10 @@ public final class Settings {
         Button checkUpdate = makeButton(context, "Check for updates", SURFACE_CONTAINER_HIGH, ON_SURFACE, true);
         checkUpdate.setOnClickListener(v -> PersonalUpdateChecker.checkNow(context));
         column.addView(checkUpdate, stackedButtonParams(context, 12));
+
+        Button releaseNotes = makeButton(context, "Personal release notes", SURFACE_CONTAINER_HIGH, ON_SURFACE, true);
+        releaseNotes.setOnClickListener(v -> PersonalUpdateChecker.showLatestNotes(context));
+        column.addView(releaseNotes, stackedButtonParams(context, 8));
     }
 
     private static void buildSupport(Context context, LinearLayout column) {

@@ -42,3 +42,11 @@ def prepare_overlay(apk, expected_digest, cli, working, java_home=None, *, upstr
     require(sha256(apk) == expected_digest, 'Original clone APK changed during preparation')
     print(output.strip())
     return destination
+
+
+def verify_preserved_overlay(original, candidate, cli, working, java_home=None):
+    """Verify official extension methods against the signed candidate itself."""
+    output = run([java_tool('java', java_home), '-Xmx4g', f'-Djava.io.tmpdir={working}',
+                  '-cp', check_cli(cli), ROOT/'tests/InspectPreservedCloneExtension.java',
+                  original, candidate, *PERSONAL_REPLACEMENTS])
+    print(output.strip())

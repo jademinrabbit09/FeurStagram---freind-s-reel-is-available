@@ -19,6 +19,8 @@ class FakeAPI:
     def __init__(self, response): self.response=response; self.calls=[]
     def request(self, route, method='GET', body=None):
         self.calls.append((route,method,body))
+        if '/attempts/2/jobs' in route:
+            return copy.deepcopy(self.response.get('jobs', {}))
         return copy.deepcopy(self.response)
 
 
@@ -29,13 +31,21 @@ class PromotionPolicyTest(unittest.TestCase):
         sha='a'*40
         run={'id':20,'run_attempt':2,'head_sha':sha,'status':'completed','conclusion':'success',
              'path':'.github/workflows/personal-ci.yml','html_url':'https://github.com/'+CONFIG['repository']+'/actions/runs/20'}
-        self.assertEqual(promotion.require_source_ci(FakeAPI({'workflow_runs':[run]}),CONFIG,sha)['id'],20)
+        jobs=[dict(name=name, head_sha=sha, status='completed', conclusion='success')
+              for name in ('Personal source tests','Personal compiled patches')]
+        api=FakeAPI({'workflow_runs':[run], 'jobs':{'jobs':jobs}})
+        self.assertEqual(promotion.require_source_ci(api,CONFIG,sha)['id'],20)
+        self.assertTrue(any('/attempts/2/jobs' in route for route,_,_ in api.calls))
         for change in [{'head_sha':'b'*40},{'status':'queued'},{'conclusion':'failure'},
                        {'path':'.github/workflows/other.yml'}]:
             with self.subTest(change=change),self.assertRaises(policy.PolicyError):
                 promotion.require_source_ci(FakeAPI({'workflow_runs':[dict(run,**change)]}),CONFIG,sha)
         with self.assertRaises(policy.PolicyError):
             promotion.require_source_ci(FakeAPI({'workflow_runs':[run,dict(run,id=21,conclusion='failure')]}),CONFIG,sha)
+        for incomplete in [[], jobs[:1], [jobs[0],dict(jobs[1],conclusion='skipped')],
+                           [jobs[0],dict(jobs[1],head_sha='b'*40)]]:
+            with self.subTest(jobs=incomplete), self.assertRaises(policy.PolicyError):
+                promotion.require_source_ci(FakeAPI({'workflow_runs':[run], 'jobs':{'jobs':incomplete}}),CONFIG,sha)
 
     def test_environment_requires_owner_as_reviewer_and_no_admin_bypass(self):
         valid={'protection_rules':[{'type':'required_reviewers','reviewers':[
@@ -109,13 +119,14 @@ class LinkedEvidenceTest(unittest.TestCase):
         inventory={'sourceCommit':m['sourceCommit'],'sourceDirty':False,'mppSha256':hashlib.sha256(b'MPP').hexdigest(),
                    'personalExtension':True,'patches':patches}
         dex={'sourceCommit':m['sourceCommit'],'apkSha256':m['apk']['sha256'],'reelsPager':True,
-             'reelsRefresh':True,'personalUpdater':True,'upstreamNetwork':2,'upstreamFilter':2,'personalCalls':3}
+             'reelsRefresh':True,'responseFiltering':True,'personalUpdater':True,'upstreamNetwork':2,'upstreamFilter':2,'personalCalls':3}
         for name,data in [('personal-patches.mpp',b'MPP'),('patch-report.json',json.dumps(report()).encode()),
                           ('patch-inventory.json',json.dumps(inventory).encode()),('dex-report.json',json.dumps(dex).encode())]:
             (self.folder/name).write_bytes(data)
         e={'schema':1,'sourceCommit':m['sourceCommit'],'upstream':m['upstream'],'apkSha256':m['apk']['sha256'],
            'mppSha256':inventory['mppSha256'],'versionCode':m['apk']['versionCode'],'mode':'full','cliSigning':True,
-           'input':{'package':'com.instagram.android','versionName':'451.0.0.20.80','sha256':'f'*64,'provenance':'owner supplied original'},
+           'input':{'package':'com.instagram.android','versionName':'451.0.0.20.80','versionCode':385611395,
+                    'sha256':'f'*64,'provenance':'owner supplied original'},
            'requiredDefaults':[p['name'] for p in patches],
            'artifacts':{name:policy.sha256(self.folder/name) for name in ARTIFACTS}}
         self.write('personal-release.json',m); self.write('candidate-evidence.json',e)
@@ -135,12 +146,22 @@ class LinkedEvidenceTest(unittest.TestCase):
 
     def test_forged_receipt_cannot_skip_actual_patch_or_dex_gates(self):
         for file,key,value in [('patch-inventory.json','sourceDirty',True),('dex-report.json','reelsPager',False),
-                               ('dex-report.json','personalCalls',0)]:
+                               ('dex-report.json','responseFiltering',False), ('dex-report.json','personalCalls',0)]:
             original=(self.folder/file).read_text(); data=json.loads(original); data[key]=value; self.write(file,data)
             e=json.loads((self.folder/'candidate-evidence.json').read_text()); e['artifacts'][file]=policy.sha256(self.folder/file)
             self.write('candidate-evidence.json',e)
             with self.subTest(file=file,key=key),self.assertRaises(policy.PolicyError): validate_evidence(self.folder,CONFIG)
             (self.folder/file).write_text(original); e['artifacts'][file]=policy.sha256(self.folder/file); self.write('candidate-evidence.json',e)
+
+    def test_input_version_must_match_upstream_and_be_below_candidate(self):
+        for change in [dict(versionCode=385611396),dict(versionCode=True),dict(versionName='450.0.0.50.77')]:
+            name='candidate-evidence.json'
+            original=json.loads((self.folder/name).read_text())
+            forged=copy.deepcopy(original)
+            forged['input'].update(change); self.write(name,forged)
+            with self.subTest(input=change),self.assertRaises(policy.PolicyError):
+                validate_evidence(self.folder,CONFIG)
+            self.write(name,original)
 
 
 if __name__=='__main__': unittest.main()
