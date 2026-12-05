@@ -6,13 +6,22 @@ import com.android.tools.smali.dexlib2.writer.pool.DexPool;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.zip.ZipFile;
 
-/** Removes only the already patched FeurStagram extension classes before reapplying our extension. */
+/** Makes room for modified personal classes while retaining upstream's resolved DEX bridges. */
 class ExtractCloneDexReplacements {
+    private static final String EXTENSION = "Lcom/feurstagram/extension/";
+
+    private static boolean replaces(String type, Set<String> classes) {
+        return classes.stream().anyMatch(owner -> type.equals(owner + ";") || type.startsWith(owner + "$"));
+    }
+
     public static void main(String[] args) throws Exception {
-        final String extension = "Lcom/feurstagram/extension/";
+        var replacements = Arrays.stream(args).skip(2).map(name -> EXTENSION + name).collect(Collectors.toSet());
         int removedTotal = 0;
         boolean foundSettings = false;
         boolean foundUpdater = false;
@@ -24,10 +33,10 @@ class ExtractCloneDexReplacements {
                     var keep = new ArrayList<ClassDef>();
                     int removed = 0;
                     for (var type : dex.getClasses()) {
-                        if (type.getType().startsWith(extension)) {
+                        foundUpdater |= type.getType().equals(EXTENSION + "UpdateChecker;");
+                        if (replaces(type.getType(), replacements)) {
                             removed++;
-                            foundSettings |= type.getType().equals(extension + "Settings;");
-                            foundUpdater |= type.getType().equals(extension + "UpdateChecker;");
+                            foundSettings |= type.getType().equals(EXTENSION + "Settings;");
                         } else {
                             keep.add(type);
                         }

@@ -207,7 +207,8 @@ def prepare_candidate(args, api=None):
     require('Debug bridge' not in defaults, 'Debug bridge may not be a default')
     patch_input = apk
     if args.mode == 'upstream-clone':
-        patch_input = prepare_overlay(apk, args.input_sha256, cli, out / 'clone-overlay', args.java_home)
+        patch_input = prepare_overlay(apk, args.input_sha256, cli, out / 'clone-overlay', args.java_home,
+                                      upstream_commit=state['commit'])
     patch_output = run(patch_command(cli, bundle, patch_input, out, args.mode, c, args.java_home), env=env)
     (out / 'patch.log').write_text(patch_output, encoding='utf-8')
     report = json.loads((out / 'patch-report.json').read_text(encoding='utf-8'))

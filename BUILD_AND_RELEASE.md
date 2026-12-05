@@ -40,7 +40,7 @@ python scripts/personal/build_candidate.py --input "$inputApk" --input-sha256 "$
 Remove-Item Env:PERSONAL_KEYSTORE_PASSWORD, Env:PERSONAL_KEY_PASSWORD -ErrorAction SilentlyContinue
 ```
 
-`--mode full`이 기본값입니다. `--mode upstream-clone`은 현재 upstream 태그와 버전, 공식 릴리스 해시가 일치하는 Clone 입력을 사용합니다. 임시 복사본의 기존 FeurStagram 확장 클래스를 교체한 뒤 개인 확장을 넣습니다. 원래 앱의 확장 호출이 새 코드에서 모두 해석되는지 검사하고, 입력 출처와 원본 해시를 기록합니다.
+`--mode full`이 기본값입니다. `--mode upstream-clone`은 현재 upstream 태그와 버전, 공식 릴리스 해시가 일치하는 Clone 입력을 사용합니다. 개인 설정과 업데이트에 필요한 클래스만 교체하고, 원본 APK에 이미 적용된 응답 필터와 Notes 등의 연결 코드는 보존합니다. 최종 DEX에서 앱의 확장 호출 대상과 응답 필터의 실제 요청 주소·HTTP 상태 읽기를 검사합니다.
 
 후보 폴더는 다음 증거를 보관합니다.
 

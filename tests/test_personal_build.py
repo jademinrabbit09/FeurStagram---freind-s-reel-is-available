@@ -283,7 +283,7 @@ class CandidatePipelineTests(unittest.TestCase):
                     ('scripts.personal.build_candidate', 'git_head', lambda: source),
                     ('scripts.personal.build_candidate', 'run', run_fake),
                     ('scripts.personal.build_candidate', 'build_bundle', lambda *args: (bundle, 'Gradle fixture output')),
-                    ('scripts.personal.build_candidate', 'prepare_overlay', lambda *args: apk),
+                    ('scripts.personal.build_candidate', 'prepare_overlay', lambda *args, **kwargs: apk),
                     ('scripts.personal.verify_source', 'inspect_bundle', inventory_fake),
                     ('scripts.personal.build_candidate', 'inspect_dex', dex_fake),
                     ('scripts.personal.promotion', 'published_floor', lambda *args: 385611396)]:

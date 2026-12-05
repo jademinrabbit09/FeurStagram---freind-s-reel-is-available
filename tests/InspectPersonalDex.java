@@ -14,6 +14,7 @@ public class InspectPersonalDex {
     static final String BLOCK="Lcom/feurstagram/extension/Block;";
     static final String PERSONAL="Lcom/feurstagram/extension/personal/PersonalUpdateChecker;";
     static final String EXTENSION="Lcom/feurstagram/extension/";
+    static final String RESPONSE=EXTENSION+"ResponseFilter;";
     static void require(boolean ok,String message){if(!ok)throw new IllegalStateException(message);}
     static List<String> refs(Method m){
         List<String> result=new ArrayList<>();
@@ -29,15 +30,29 @@ public class InspectPersonalDex {
     public static void main(String[] args)throws Exception{
         List<Method> pagers=new ArrayList<>(),refreshes=new ArrayList<>();
         Set<String> staticExtensionCalls=new HashSet<>(), extensionMethodDefinitions=new HashSet<>();
-        int network=0,filters=0,personalCalls=0; boolean policy=false;
+        int network=0,filters=0,personalCalls=0;
+        boolean policy=false, responseFilter=false, uriBridge=false, statusBridge=false;
         try(ZipFile apk=new ZipFile(args[0])){
             for(var entry:Collections.list(apk.entries())){
                 if(!entry.getName().matches("classes[0-9]*\\.dex"))continue;
                 var dex=new DexBackedDexFile(Opcodes.getDefault(),ByteBuffer.wrap(apk.getInputStream(entry).readAllBytes()));
                 for(ClassDef type:dex.getClasses()){
+                    if(type.getType().equals(RESPONSE)) responseFilter=true;
                     if(type.getType().equals("Lcom/feurstagram/extension/personal/UpdatePolicy;"))policy=true;
                     for(Method method:type.getMethods()){
                         List<String> references=refs(method);
+                        if (type.getType().equals(RESPONSE) && method.getImplementation()!=null) {
+                            for (var instruction:method.getImplementation().getInstructions()) {
+                                if (!(instruction instanceof ReferenceInstruction ref)
+                                        || !(ref.getReference() instanceof FieldReference field)) continue;
+                                if (method.getName().equals("requestUri")
+                                        && instruction.getOpcode().name().equals("IGET_OBJECT")
+                                        && field.getType().equals("Ljava/net/URI;")) uriBridge=true;
+                                if (method.getName().equals("responseStatus")
+                                        && instruction.getOpcode().name().equals("IGET")
+                                        && field.getType().equals("I")) statusBridge=true;
+                            }
+                        }
                         if(type.getType().startsWith(EXTENSION)) {
                             extensionMethodDefinitions.add(method.toString());
                         } else if(method.getImplementation()!=null) {
@@ -75,6 +90,8 @@ public class InspectPersonalDex {
         require(beginsWithGate(pagers.get(0)) && beginsWithGate(refreshes.get(0)),"Reels gates absent at actual method entry");
         require(refs(pagers.get(0)).contains("Landroidx/viewpager2/widget/ViewPager2;->setUserInputEnabled(Z)V"),"Pager input guard absent");
         require(network>0 && filters>0,"Inherited network/feed filtering hooks absent");
+        require(!responseFilter || (uriBridge && statusBridge),
+                "Inherited response filter lost its resolved request URI or HTTP status bridge");
         require(policy && personalCalls>=3,"Personal updater runtime missing or not wired");
         staticExtensionCalls.removeAll(extensionMethodDefinitions);
         require(staticExtensionCalls.isEmpty(),"App hook targets missing after overlay: "+staticExtensionCalls);
