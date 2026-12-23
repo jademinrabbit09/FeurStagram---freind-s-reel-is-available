@@ -802,6 +802,7 @@ public final class Settings {
         addRow(context, display, "Force dark (disable HDR)", "force_sdr", Config.isForceSdr());
         addRow(context, display, "Grayscale", "grayscale", Config.isGrayscale());
         addRow(context, display, "Instagram popups", "hide_toasts", Config.arePopupsHidden());
+        addRow(context, display, "Hide permission reminders", "hide_permission_reminders", Config.hidePermissionReminders());
         sealGroup(context, display);
     }
 
@@ -1365,7 +1366,8 @@ public final class Settings {
             return "Stop the usage analytics Instagram uploads in the background. Sign-in, security checks and messages are not affected. Stays reversible under the permanent lock.";
         }
         if (key.equals("limit_following_feed")) return "Show only accounts you follow (needs the feed unblocked).";
-        if (key.equals("hide_toasts")) return "Hide every Instagram popup, including “couldn’t refresh feed”.";
+        if (key.equals("hide_toasts")) return "Hide Instagram toast messages, including “couldn’t refresh feed”.";
+        if (key.equals("hide_permission_reminders")) return "Hide automatic contacts and location reminders. Android permissions stay unchanged.";
         if (key.equals("force_sdr")) return "Keep blacks deep by stopping Instagram forcing HDR on the UI.";
         if (key.equals("grayscale")) {
             return "Show Instagram without colour: interface, photos and videos. Only on screen; what you save or share keeps its colours.";

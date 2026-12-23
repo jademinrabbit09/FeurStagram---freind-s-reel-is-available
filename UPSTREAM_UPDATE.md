@@ -51,7 +51,7 @@ python scripts/personal/sync_upstream.py --apply
 - `CUSTOM_FEATURES.md`의 모든 기능과 기존 Clips 가드가 보존됐는지 확인합니다.
 - 두 source CI 작업이 정확한 후보 커밋에서 통과하고, MPP의 실제 패치 등록과 기본 활성화·호환성이 확인됐는지 확인합니다.
 - `main`에 병합 후 SHA가 달라졌다면 병합된 SHA의 CI를 실행하고, 공개할 APK도 그 소스로 다시 빌드합니다.
-- [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md)의 실제 적용 보고서, 서명·패키지·버전·최종 DEX 검사와 15개 기기 검증을 수행합니다.
+- [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md)의 실제 적용 보고서, 서명·패키지·버전·최종 DEX 검사와 16개 기기 검증을 수행합니다.
 
 소스 병합, source CI 성공, 업스트림 태그 생성은 APK 공개 트리거가 아닙니다. 공개는 기존 draft release의 태그와 정확한 APK SHA256을 넣은 수동 workflow와 `personal-release` 환경 승인을 통해 진행합니다.
 

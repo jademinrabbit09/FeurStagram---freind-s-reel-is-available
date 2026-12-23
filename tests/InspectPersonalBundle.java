@@ -79,7 +79,7 @@ public class InspectPersonalBundle {
                 }
             }
         }
-        for(String name:List.of("Disable Reels scrolling","Personal update safety","Personal build identity")) {
+        for(String name:List.of("Disable Reels scrolling","Personal update safety","Personal build identity","Hide permission reminders")) {
             var patch=inventory.get(name);
             require(patch!=null,"Mandatory compiled patch missing: "+name);
             require(Boolean.TRUE.equals(patch.get("default")),"Mandatory patch default disabled: "+name);

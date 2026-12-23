@@ -119,7 +119,7 @@ class LinkedEvidenceTest(unittest.TestCase):
         inventory={'sourceCommit':m['sourceCommit'],'sourceDirty':False,'mppSha256':hashlib.sha256(b'MPP').hexdigest(),
                    'personalExtension':True,'patches':patches}
         dex={'sourceCommit':m['sourceCommit'],'apkSha256':m['apk']['sha256'],'reelsPager':True,
-             'reelsRefresh':True,'responseFiltering':True,'personalUpdater':True,'upstreamNetwork':2,'upstreamFilter':2,'personalCalls':3}
+             'reelsRefresh':True,'responseFiltering':True,'permissionReminders':True,'personalUpdater':True,'upstreamNetwork':2,'upstreamFilter':2,'personalCalls':3}
         for name,data in [('personal-patches.mpp',b'MPP'),('patch-report.json',json.dumps(report()).encode()),
                           ('patch-inventory.json',json.dumps(inventory).encode()),('dex-report.json',json.dumps(dex).encode())]:
             (self.folder/name).write_bytes(data)
@@ -146,7 +146,8 @@ class LinkedEvidenceTest(unittest.TestCase):
 
     def test_forged_receipt_cannot_skip_actual_patch_or_dex_gates(self):
         for file,key,value in [('patch-inventory.json','sourceDirty',True),('dex-report.json','reelsPager',False),
-                               ('dex-report.json','responseFiltering',False), ('dex-report.json','personalCalls',0)]:
+                               ('dex-report.json','responseFiltering',False), ('dex-report.json','permissionReminders',False),
+                               ('dex-report.json','personalCalls',0)]:
             original=(self.folder/file).read_text(); data=json.loads(original); data[key]=value; self.write(file,data)
             e=json.loads((self.folder/'candidate-evidence.json').read_text()); e['artifacts'][file]=policy.sha256(self.folder/file)
             self.write('candidate-evidence.json',e)

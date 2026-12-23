@@ -80,7 +80,7 @@ def parse_dex_report(text):
         require(name not in values, 'Duplicate actual DEX inspection field')
         values[name] = value
     result = {}
-    for name in ('reelsPager', 'reelsRefresh', 'responseFiltering', 'personalUpdater'):
+    for name in ('reelsPager', 'reelsRefresh', 'responseFiltering', 'permissionReminders', 'personalUpdater'):
         require(values.get(name) == 'true', f'Final APK DEX verification failed: {name}')
         result[name] = True
     for name, floor in (('upstreamNetwork', 1), ('upstreamFilter', 1), ('personalCalls', 3)):

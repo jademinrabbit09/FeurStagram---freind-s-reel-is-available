@@ -123,6 +123,10 @@ class ReleasePolicyTest(unittest.TestCase):
                    'device': 'real Android phone',
                    'results': dict.fromkeys(policy.DEVICE_CHECKS, True)}
         policy.validate_device_receipt(receipt, m)
+        missing = copy.deepcopy(receipt)
+        missing['results'].pop('permission_reminders', None)
+        with self.assertRaises(policy.PolicyError):
+            policy.validate_device_receipt(missing, m)
         for key, value in [('apkSha256', 'c'*64), ('sourceCommit', 'd'*40), ('tester', ''),
                            ('testedAt', ''), ('device', 'emulator'), ('versionCode', 385611397)]:
             broken = copy.deepcopy(receipt); broken[key] = value

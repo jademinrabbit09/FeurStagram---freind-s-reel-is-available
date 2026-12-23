@@ -18,7 +18,7 @@
 | Reels·Explore·광고·추천 차단 | `patches/src/main/kotlin/com/feurstagram/patches/network/`, `patches/src/main/kotlin/com/feurstagram/patches/ui/`, `extensions/extension/src/main/java/com/feurstagram/extension/Block.java` |
 | 개인 업데이트·설치 식별 | `patches/src/main/kotlin/com/feurstagram/patches/personal/PersonalBuildPatch.kt`, `extensions/extension/src/main/java/com/feurstagram/extension/personal/`, `scripts/personal/` |
 
-`Disable Reels scrolling`은 기존 Clips 가드를 담는 독립 패치입니다. `Personal update safety`는 개인 업데이트 경로를 연결하고, `Personal build identity`는 버전과 출처 정보를 APK에 넣습니다. 세 패치 모두 실제 패치 객체로 등록돼 있어야 하고, 대상 APK에 각각 한 번 적용돼야 합니다. 기본 `full` 빌드는 적용 가능한 업스트림 기본 패치와 `Clone`까지 함께 적용합니다. 필요한 패치가 0회 또는 여러 번 적용되거나 재빌드·서명 단계가 실패하면 후보를 만들 수 없습니다.
+`Disable Reels scrolling`은 기존 Clips 가드를 담는 독립 패치입니다. `Personal update safety`는 개인 업데이트 경로를 연결하고, `Personal build identity`는 버전과 출처 정보를 APK에 넣습니다. `Hide permission reminders`는 연락처·위치 권유창을 줄입니다. 네 패치 모두 실제 패치 객체로 등록돼 있어야 하고, 대상 APK에 각각 한 번 적용돼야 합니다. 기본 `full` 빌드는 적용 가능한 업스트림 기본 패치와 `Clone`까지 함께 적용합니다. 필요한 패치가 0회 또는 여러 번 적용되거나 재빌드·서명 단계가 실패하면 후보를 만들 수 없습니다.
 
 | 설치·출처 기준 | 고정 값 |
 | --- | --- |
@@ -43,7 +43,7 @@ APK에는 `feur.personal.repository`, `feur.personal.patchVersion`, `feur.person
 
 ## 검증 상태를 읽는 방법
 
-소스 CI는 Python/Git 정책 시험, Java 정책 시험, Gradle 컴파일, 실제 패치 등록과 DEX 가드 회귀 시험을 수행합니다. source CI 성공은 특정 Instagram APK의 패치 적용이나 기기 동작을 증명하지 않습니다. 최종 APK 검사와 아래 15개 항목의 사람 검증은 별도로 필요합니다.
+소스 CI는 Python/Git 정책 시험, Java 정책 시험, Gradle 컴파일, 실제 패치 등록과 DEX 가드 회귀 시험을 수행합니다. source CI 성공은 특정 Instagram APK의 패치 적용이나 기기 동작을 증명하지 않습니다. 최종 APK 검사와 아래 16개 항목의 사람 검증은 별도로 필요합니다.
 
 | `device-attestation.json` 항목 | 사람이 확인할 내용 |
 | --- | --- |
@@ -62,5 +62,8 @@ APK에는 `feur.personal.repository`, `feur.personal.patchVersion`, `feur.person
 | `reels_tab_block` | 일반 Reels 탭의 추천 피드가 차단된다. |
 | `explore_block` | Explore 추천 피드가 차단된다. |
 | `ads_block` | 기존 광고 차단이 유지된다. |
+| `permission_reminders` | 위치·연락처를 거부한 채 앱 재시작, DM과 스토리 왕복, 백그라운드 복귀를 반복해도 자동 권유창이 다시 뜨지 않는다. 직접 요청한 권한과 Android의 허용·거부 선택은 정상 동작한다. |
+
+`Display and popups → Hide permission reminders`는 기본으로 켜져 있습니다. `PermissionRemindersPatch.kt`는 화면 복귀 시 연락처 팝업을 예약하는 메서드, 위치 사용 사전 안내, Bloks 화면 열기를 검사합니다. `Config.java`는 두 NDX 화면 ID만 일치시키고 위치 권한이 없을 때 사전 안내를 건너뜁니다. Android가 직접 표시하는 권한 창과 설치 확인은 유지합니다. `tests/InspectPersonalDex.java`가 서명된 APK의 세 분기를 검증합니다.
 
 현재 설치된 450 APK는 기존 안정 기준으로 보존합니다. 이 소스 변경으로 새 updater와 identity 패치가 실제 기기에서 검증됐다고 간주하지 않습니다. 후보 APK의 정확한 SHA256과 source SHA에 연결된 검증 기록이 생긴 뒤에만 새 릴리스를 공개합니다. 절차는 [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md), 업스트림 대응은 [`UPSTREAM_UPDATE.md`](UPSTREAM_UPDATE.md)를 따릅니다.

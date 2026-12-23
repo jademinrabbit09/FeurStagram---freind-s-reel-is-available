@@ -16,6 +16,8 @@ class PersonalDefaultsTest(unittest.TestCase):
 public class Context {
     public static final int MODE_PRIVATE = 0;
     public static final SharedPreferences prefs = new SharedPreferences();
+    public static String granted;
+    public int checkSelfPermission(String key) { return key.equals(granted) ? 0 : -1; }
     public SharedPreferences getSharedPreferences(String name, int mode) { return prefs; }
 }""",
             'ActivityThread.java': """package android.app;
@@ -52,6 +54,28 @@ public class CheckDefaults {
         check(Config.isExploreBlocked() && Config.isReelsBlocked() && Config.isAdsBlocked(), "Content block default");
         check(Config.isNavTabShown("nav_show_search") && !Config.isReelsTabShown(), "Search / Reels navigation default");
         check(!Config.isAutoUpdateEnabled(), "Auto update default");
+        check(Config.hidePermissionReminders(), "Permission reminders visible by default");
+        check(Config.skipLocationPrimer(), "Extra primer when location is denied");
+        for (String access : new String[]{"FINE", "COARSE"}) {
+            android.content.Context.granted = "android.permission.ACCESS_" + access + "_LOCATION";
+            check(!Config.skipLocationPrimer(), "Respect " + access + " location");
+        }
+        android.content.Context.granted = null;
+        String ci = "com.bloks.www.bloks.ig.ndx.ci.entry.screen";
+        String ls = "com.bloks.www.bloks.ig.ndx.ls.entry.screen";
+        for (int resume = 0; resume < 3; resume++) {
+            check(Config.hidePermissionScreen(ci, null), "Contacts reminder");
+            check(Config.hidePermissionScreen("query", ls), "Location reminder");
+        }
+        for (String other : new String[]{null, "", "account_search", ci + ".settings",
+                "com.bloks.www.bloks.ig.ndx.push.entry.screen", "direct", "camera", "location_device_permission"}) {
+            check(!Config.hidePermissionScreen(other, other), "Unrelated screen " + other);
+        }
+        Config.setBlocked("hide_toasts", false);
+        check(Config.hidePermissionScreen(ls, ci), "Independent of toast preference");
+        Config.setBlocked("hide_permission_reminders", false);
+        check(!Config.skipLocationPrimer(), "Location opt-out");
+        check(!Config.hidePermissionReminders() && !Config.hidePermissionScreen(ls, ci), "Manual opt-out");
         Config.setBlocked("block_notes", true);
         check(Config.isNotesBlocked() && Config.getBlocked("block_notes", false), "Explicit block must win");
         Config.setBlocked("block_notes", false);

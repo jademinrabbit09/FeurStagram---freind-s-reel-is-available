@@ -57,7 +57,7 @@ Remove-Item Env:PERSONAL_KEYSTORE_PASSWORD, Env:PERSONAL_KEY_PASSWORD -ErrorActi
 
 ## 정확한 후보 APK를 실제 기기에서 검증
 
-사람이 설치 전에 후보 해시, 패키지와 같은 기존 인증서를 확인합니다. 업데이트 설치를 승인한 뒤 앱의 실제 동작을 [`CUSTOM_FEATURES.md`](CUSTOM_FEATURES.md)의 15개 항목대로 검증합니다. 현재 450 설치본의 이전 시험 결과를 새 후보에 복사하지 않습니다.
+사람이 설치 전에 후보 해시, 패키지와 같은 기존 인증서를 확인합니다. 업데이트 설치를 승인한 뒤 앱의 실제 동작을 [`CUSTOM_FEATURES.md`](CUSTOM_FEATURES.md)의 16개 항목대로 검증합니다. 현재 450 설치본의 이전 시험 결과를 새 후보에 복사하지 않습니다.
 
 생성된 `device-attestation.json`의 `apkSha256`, `sourceCommit`, `package`, `versionCode`는 해당 후보 값이어야 합니다. 실제 시험을 마친 사람이 `tester`, `device`와 시간대가 포함된 `testedAt`을 작성하고, 통과한 항목만 JSON boolean `true`로 바꿉니다. 예를 들어 시간은 `2026-10-14T19:00:00+09:00` 형식입니다. 미실행·실패 항목은 `null` 또는 `false`로 남겨 두고 공개하지 않습니다. 모든 결과가 실제 기기에서 통과해야 합니다. [`custom/device-attestation.example.json`](custom/device-attestation.example.json)은 구조 설명용이며 실제 검증 증거로 사용할 수 없습니다.
 
@@ -95,6 +95,6 @@ python scripts/personal/publish_release.py --tag "$PERSONAL_TAG" --apk-sha256 "$
 
 앱은 개인 저장소의 검증된 stable manifest를 확인하며 자동 확인은 기본 꺼짐입니다. 사용자가 다운로드와 설치를 승인한 뒤 동일 패키지·서명의 상위 버전을 업데이트 설치합니다. 공식 APK나 잘못된 서명으로 대체하는 경로를 사용하지 않습니다.
 
-문제가 발견되면 기존 설치 앱과 데이터를 보존합니다. 이전에 검증한 소스를 사용하되 이미 설치·공개한 코드보다 **더 높은 새 versionCode**를 부여하고 같은 기존 키로 복구 후보를 다시 빌드합니다. 15개 기기 시험과 공개 승인을 다시 거칩니다. 앱 삭제, 앱 데이터 초기화, hard reset과 키 교체는 이 절차에 없습니다.
+문제가 발견되면 기존 설치 앱과 데이터를 보존합니다. 이전에 검증한 소스를 사용하되 이미 설치·공개한 코드보다 **더 높은 새 versionCode**를 부여하고 같은 기존 키로 복구 후보를 다시 빌드합니다. 16개 기기 시험과 공개 승인을 다시 거칩니다. 앱 삭제, 앱 데이터 초기화, hard reset과 키 교체는 이 절차에 없습니다.
 
 워크플로 파일, 토큰 또는 보호 환경 설정을 작성한 사실은 GitHub hosted 실행 성공을 뜻하지 않습니다. 실제 CI 실행 URL과 source SHA, 로컬 후보 해시, 사람의 시험 기록, 공개 실행 결과를 각각 남겨 검증 상태를 판단합니다.

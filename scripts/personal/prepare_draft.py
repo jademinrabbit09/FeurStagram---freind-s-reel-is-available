@@ -39,7 +39,7 @@ def prepare(folder,approved,api,c,cli,sdk=None,java_home=None):
             'draft':True,'prerelease':False,'make_latest':'false',
             'body':f"Personal candidate from {m['sourceCommit']}. Upstream {m['upstream']['tag']} at {m['upstream']['commit']}.\n"
                    f"APK SHA256: {m['apk']['sha256']}\nExact-source CI: {ci['html_url']}\n"
-                   "The owner attested all 15 device checks for these exact APK bytes. Publication requires the protected manual workflow.\n"})
+                   "The owner attested all required device checks for these exact APK bytes. Publication requires the protected manual workflow.\n"})
     validate_release_record(release,c,m['tag'],draft=True)
     # Resume partial uploads; never replace an existing or published asset.
     for name in ASSET_NAMES:

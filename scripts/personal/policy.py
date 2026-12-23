@@ -14,7 +14,8 @@ TAG = re.compile(r'v[0-9]+(?:-[0-9]+){4}(?:-[0-9]+)?')
 SEMVER = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+')
 DEVICE_CHECKS = ('dm_video', 'dm_audio', 'dm_swipe_up', 'dm_swipe_down', 'dm_return',
                  'separate_dm_reel', 'playback_end', 'stories', 'notes', 'account_search',
-                 'profile', 'notifications', 'reels_tab_block', 'explore_block', 'ads_block')
+                 'profile', 'notifications', 'reels_tab_block', 'explore_block', 'ads_block',
+                 'permission_reminders')
 
 
 class PolicyError(ValueError):
@@ -156,6 +157,7 @@ def check_personal_sources(root):
     for file in ('CUSTOM_FEATURES.md', 'custom/config.json',
                  'patches/src/main/kotlin/com/feurstagram/patches/reels/DisableReelsScrollingPatch.kt',
                  'patches/src/main/kotlin/com/feurstagram/patches/personal/PersonalBuildPatch.kt',
+                 'patches/src/main/kotlin/com/feurstagram/patches/personal/PermissionRemindersPatch.kt',
                  'extensions/extension/src/main/java/com/feurstagram/extension/personal/PersonalUpdateChecker.java'):
         require((root/file).is_file(), f'Personal source missing: {file}')
     base = root/'extensions/extension/src/main/java/com/feurstagram/extension'

@@ -161,10 +161,11 @@ class CandidateGuardTests(unittest.TestCase):
                 build_candidate.validate_output(root / 'elsewhere', root)
 
     def test_dex_receipt_requires_every_actual_hook(self):
-        text = 'reelsPager=true\nreelsRefresh=true\nresponseFiltering=true\nupstreamNetwork=2\nupstreamFilter=1\npersonalUpdater=true\npersonalCalls=3\n'
+        text = 'reelsPager=true\nreelsRefresh=true\nresponseFiltering=true\npermissionReminders=true\nupstreamNetwork=2\nupstreamFilter=1\npersonalUpdater=true\npersonalCalls=3\n'
         self.assertEqual(build_candidate.parse_dex_report(text)['upstreamNetwork'], 2)
         for broken in [text.replace('reelsPager=true', 'reelsPager=false'),
                        text.replace('responseFiltering=true', 'responseFiltering=false'),
+                       text.replace('permissionReminders=true\n', ''),
                        text.replace('upstreamFilter=1', 'upstreamFilter=0'),
                        text.replace('personalCalls=3', 'personalCalls=2'), text + 'reelsPager=true\n']:
             with self.subTest(text=broken), self.assertRaises(policy.PolicyError):
@@ -242,7 +243,7 @@ class CandidatePipelineTests(unittest.TestCase):
                 if 'patch' in command:
                     names = [command[index + 1] for index, arg in enumerate(command[:-1]) if arg == '-e']
                     if mode == 'upstream-clone':
-                        self.assertEqual(names, ['Disable Reels scrolling', 'Personal update safety', 'Personal build identity'])
+                        self.assertEqual(names, ['Disable Reels scrolling', 'Personal update safety', 'Personal build identity', 'Hide permission reminders'])
                         self.assertIn('--exclusive', command)
                     else:
                         self.assertEqual(names, ['Clone'])
@@ -271,7 +272,7 @@ class CandidatePipelineTests(unittest.TestCase):
 
             def dex_fake(apk_path, cli_path, receipt, commit, java_home=None):
                 result = {'schema': 1, 'sourceCommit': commit, 'apkSha256': policy.sha256(apk_path),
-                          'reelsPager': True, 'reelsRefresh': True, 'responseFiltering': True, 'upstreamNetwork': 2,
+                          'reelsPager': True, 'reelsRefresh': True, 'responseFiltering': True, 'permissionReminders': True, 'upstreamNetwork': 2,
                           'upstreamFilter': 1, 'personalUpdater': True, 'personalCalls': 3}
                 Path(receipt).write_text(json.dumps(result))
                 return result

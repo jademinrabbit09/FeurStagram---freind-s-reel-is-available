@@ -250,6 +250,36 @@ public final class Config {
      */
     public static boolean arePopupsHidden() { return getBlocked("hide_toasts", true); }
 
+    /** Separate from toasts, the unlock timer and content locks. Never changes Android grants. */
+    public static boolean hidePermissionReminders() {
+        try {
+            return getBlocked("hide_permission_reminders", true);
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    private static boolean isPermissionReminder(String id) {
+        return "com.bloks.www.bloks.ig.ndx.ci.entry.screen".equals(id)
+                || "com.bloks.www.bloks.ig.ndx.ls.entry.screen".equals(id);
+    }
+
+    public static boolean hidePermissionScreen(String query, String screen) {
+        return (isPermissionReminder(query) || isPermissionReminder(screen)) && hidePermissionReminders();
+    }
+
+    /** Skip only the Instagram primer. The original OS request and listener remain intact. */
+    public static boolean skipLocationPrimer() {
+        try {
+            Context context = getAppContext();
+            return context != null && hidePermissionReminders()
+                    && context.checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != 0
+                    && context.checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") != 0;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
     /**
      * Bottom-navigation icon visibility, stored per tab as {@code nav_show_<tab>}
      * (true = shown). Independent of the content blocks, so hiding the Reels

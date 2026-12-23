@@ -12,7 +12,7 @@ def read_json(path):
 
 
 def validate_dex_hooks(dex):
-    for name in ('reelsPager','reelsRefresh','responseFiltering','personalUpdater'):
+    for name in ('reelsPager','reelsRefresh','responseFiltering','permissionReminders','personalUpdater'):
         require(dex.get(name) is True,f'Final APK hook unverified: {name}')
     for name,minimum in [('upstreamNetwork',1),('upstreamFilter',1),('personalCalls',3)]:
         require(type(dex.get(name)) is int and dex[name]>=minimum,f'Final APK hook missing: {name}')

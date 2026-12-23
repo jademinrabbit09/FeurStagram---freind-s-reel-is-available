@@ -22,6 +22,7 @@
     "notifications": null,
     "reels_tab_block": null,
     "explore_block": null,
-    "ads_block": null
+    "ads_block": null,
+    "permission_reminders": null
   }
 }

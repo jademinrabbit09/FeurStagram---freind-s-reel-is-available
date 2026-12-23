@@ -18,7 +18,8 @@
   "required_personal_patches": [
     "Disable Reels scrolling",
     "Personal update safety",
-    "Personal build identity"
+    "Personal build identity",
+    "Hide permission reminders"
   ],
   "required_upstream_patches": [
     "Feed item filtering",
