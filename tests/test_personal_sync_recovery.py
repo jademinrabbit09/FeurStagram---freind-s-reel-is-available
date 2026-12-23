@@ -122,6 +122,7 @@ class SyncRecoveryTest(unittest.TestCase):
         for name in ('CUSTOM_FEATURES.md', 'custom/config.json',
                      'patches/src/main/kotlin/com/feurstagram/patches/reels/DisableReelsScrollingPatch.kt',
                      'patches/src/main/kotlin/com/feurstagram/patches/personal/PersonalBuildPatch.kt',
+                     'patches/src/main/kotlin/com/feurstagram/patches/personal/PermissionRemindersPatch.kt',
                      'extensions/extension/src/main/java/com/feurstagram/extension/personal/PersonalUpdateChecker.java'):
             target = self.root/name
             target.parent.mkdir(parents=True, exist_ok=True)
