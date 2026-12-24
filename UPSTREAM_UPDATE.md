@@ -31,18 +31,18 @@ Gradle은 GitHub의 기본 캐시를 사용하며 `main`에서만 새 캐시를 
 [`upstream-sync.yml`](.github/workflows/upstream-sync.yml)은 매일 01:23 UTC, 한국 시간 10:23에 실행을 요청하며 수동 실행도 지원합니다. 동시 실행은 직렬화합니다. 제어 명령은 다음과 같습니다.
 
 ```sh
-python scripts/personal/sync_upstream.py --apply
+python scripts/personal/sync_upstream.py --apply --compare-only
 ```
 
 스크립트는 공식 최신 stable 릴리스를 읽고 해당 태그를 fetch해 실제 커밋으로 해석합니다. 릴리스의 `target_commitish` 또는 upstream의 최신 main을 대신 사용하지 않습니다. `custom/upstream-state.json`의 초기 기준은 릴리스 ID `410854849`, 태그 `v451-0-0-20-80`, 커밋 `3e02bcc99e874b5195b90e0a1748a4a218f822ba`입니다.
 
-새 릴리스에는 `codex/upstream-<release-id>` 후보와 개인 저장소의 draft PR을 만듭니다. `custom/updates/<release-id>.json`은 기준 SHA, 태그 SHA, 비교 결과와 상태를 기록합니다. 이미 처리한 릴리스는 반복 병합하지 않으며, 이전에 본 태그가 다른 SHA로 이동하면 중단하고 사람이 검토해야 합니다. 워크플로는 force push, reset 또는 업스트림 쓰기를 수행하지 않습니다.
+새 릴리스에는 `codex/upstream-<release-id>` 후보를 만들고 실행 요약에 비교 링크 또는 기존 PR을 표시합니다. `custom/updates/<release-id>.json`은 기준 SHA, 태그 SHA, 비교 결과와 상태를 기록합니다. 이미 처리한 릴리스는 반복 병합하지 않으며, 이전에 본 태그가 다른 SHA로 이동하면 중단하고 사람이 검토해야 합니다. 워크플로는 force push, reset 또는 업스트림 쓰기를 수행하지 않습니다.
 
 봇의 `GITHUB_TOKEN`으로 만든 push와 PR은 후속 CI 이벤트를 항상 발생시키지 않습니다. 따라서 스크립트가 `personal-ci.yml`을 후보 branch ref로 명시적으로 dispatch합니다. PR 화면의 체크가 없으면 성공으로 취급하지 말고 Actions에서 해당 후보의 정확한 SHA에 대한 실행을 확인합니다. [GitHub 토큰 트리거 문서](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-when-your-workflow-runs/triggering-a-workflow)를 참고하세요.
 
 ## 충돌과 검토
 
-충돌이 발생하면 merge를 abort하고 충돌 파일 목록과 소스 비교를 담는 보고용 draft PR을 만듭니다. `main`과 개인 기능은 유지됩니다. 이 PR의 `conflict` 또는 `blocked` 기록은 소스 검증과 APK 빌드를 막습니다. 충돌을 해결하기 위해 개인 코드를 삭제하거나 upstream 파일로 통째로 교체하지 않습니다.
+충돌이 발생하면 병합을 취소하고 후보 브랜치에 충돌 파일 목록과 소스 비교를 기록합니다. 실행 요약의 링크로 확인할 수 있습니다. `main`과 개인 기능은 유지됩니다. `conflict` 또는 `blocked` 기록은 소스 검증과 APK 빌드를 막습니다. 충돌을 해결하기 위해 개인 코드를 삭제하거나 upstream 파일로 통째로 교체하지 않습니다.
 
 후보에서 양쪽 변경을 검토해 직접 해결한 후, 보고 기록을 해결된 실제 상태로 갱신하고 CI를 다시 실행합니다. 보고용 후보는 실제 업스트림 merge가 완료되기 전까지 병합하지 않습니다. 이동한 태그도 기존 기록을 덮어써 자동 통과시키지 말고 출처와 SHA가 바뀐 원인을 검토합니다.
 
