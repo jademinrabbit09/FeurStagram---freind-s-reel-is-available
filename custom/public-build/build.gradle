@@ -54,6 +54,7 @@ def bundle = tasks.register('bundle', Jar) {
     archiveFileName = 'patches-personal.mpp'
     destinationDirectory = layout.buildDirectory.dir('libs')
     from kotlinOut
+    from(new File(root, 'patches/src/main/resources'))
     from(zipTree(helpers)) { exclude 'META-INF/MANIFEST.MF' }
     from(dex) { include 'classes.dex'; into 'extensions'; rename 'classes.dex','extension.mpe' }
     manifest { attributes('Name':'Feurstagram Personal Patches','Version':'2.0.0',

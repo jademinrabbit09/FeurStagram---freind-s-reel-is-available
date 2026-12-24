@@ -82,6 +82,9 @@ jobs:
         run: |
           bash gradlew -p custom/public-build --no-daemon clean build
           python scripts/personal/verify_source.py --bundle custom/public-build/build/libs/patches-personal.mpp --cli tools/morphe-desktop-1.18.1-all.jar
+      - name: Build and inspect disposable Clone APK without signing credentials
+        if: github.repository == 'jademinrabbit09/FeurStagram---freind-s-reel-is-available' && github.event_name != 'pull_request'
+        run: python -m scripts.personal.cloud_apk
       - name: Save patch bundle and source verification evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

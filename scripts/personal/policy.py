@@ -115,14 +115,20 @@ def expected_markers(m):
             'feur.personal.features': ','.join(m['features'])}
 
 
-def validate_apk_identity(meta, m):
+def validate_apk_contents(meta, m):
+    require(not meta.get('isSplit') and not meta.get('usesSplits'), 'Unexpected split archive')
     for key in ('package', 'versionCode', 'versionName'):
         require(meta.get(key) == m['apk'][key], f'Archive {key} mismatch')
-    require(meta.get('signerSha256') == m['signerSha256'], 'Archive signer is incompatible')
     expected = expected_markers(m)
     require(set(meta.get('markers',{}))==set(expected), 'Archive personal metadata set differs from release identity')
     for key, value in expected.items():
         require(meta.get('markers', {}).get(key) == value, f'Missing/wrong APK marker: {key}')
+
+
+def validate_apk_identity(meta, m):
+    validate_apk_contents(meta, m)
+    require(bool(m['signerSha256']) and meta.get('signerSha256') == m['signerSha256'],
+            'Archive signer is incompatible')
 
 
 def device_receipt_template(m):
