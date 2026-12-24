@@ -160,6 +160,11 @@ def candidate_manifest(c, state, source, meta, apk, version_code):
 
 
 def prepare_candidate(args, api=None):
+    return _build(args, api, inspection_bundle=None)
+
+
+def _build(args, api, *, inspection_bundle):
+    """Only the signed path can emit a manifest, attestation template or release evidence."""
     from scripts.personal.verify_source import inspect_bundle
     c = policy.config()
     apk = args.input.expanduser().resolve()
@@ -170,9 +175,12 @@ def prepare_candidate(args, api=None):
     out = validate_output(args.out)
     tools = sdk_tools(args.sdk)
     cli = check_cli(args.cli)
-    keystore = args.keystore.expanduser().resolve()
-    require(keystore.is_file(), 'Existing personal signing key is required; no new key is generated')
-    require(args.key_alias == 'Morphe', 'Use the existing personal key alias Morphe')
+    if inspection_bundle is None:
+        keystore = args.keystore.expanduser().resolve()
+        require(keystore.is_file(), 'Existing personal signing key is required; no new key is generated')
+        require(args.key_alias == 'Morphe', 'Use the existing personal key alias Morphe')
+    else:
+        require(args.mode == 'upstream-clone', 'Cloud checks only accept a verified upstream clone')
     state = json.loads((ROOT / 'custom/upstream-state.json').read_text(encoding='utf-8'))
     meta = inspect_apk(apk, args.sdk, args.java_home, verify_signature=False)
     # Local mismatch guard runs before any network call, compilation or output write.
@@ -202,8 +210,11 @@ def prepare_candidate(args, api=None):
                FEUR_PERSONAL_UPSTREAM_COMMIT=state['commit'], FEUR_PERSONAL_UPSTREAM_TAG=state['tag'])
     env.setdefault('PERSONAL_KEYSTORE_PASSWORD', '')
     env.setdefault('PERSONAL_KEY_PASSWORD', '')
-    mpp, gradle_output = build_bundle(env, args.java_home)
-    (out / 'gradle.log').write_text(gradle_output, encoding='utf-8')
+    if inspection_bundle is None:
+        mpp, gradle_output = build_bundle(env, args.java_home)
+        (out / 'gradle.log').write_text(gradle_output, encoding='utf-8')
+    else:
+        mpp = inspection_bundle
     bundle = out / 'personal-patches.mpp'; shutil.copyfile(mpp, bundle)
     inventory = inspect_bundle(bundle, cli, out / 'patch-inventory.json', args.java_home)
     require(inventory.get('sourceCommit') == source and inventory.get('mppSha256') == sha256(bundle)
@@ -221,6 +232,18 @@ def prepare_candidate(args, api=None):
     unsigned, aligned, final = out / 'unsigned.apk', out / 'aligned.apk', out / c['apk_asset']
     require(unsigned.is_file() and unsigned.stat().st_size > 0, 'Patcher did not create a fresh unsigned APK')
     run([str(tools['zipalign']), '-P', '16', '4', str(unsigned), str(aligned)])
+    if inspection_bundle is not None:
+        run([str(tools['zipalign']), '-c', '-P', '16', '4', str(aligned)])
+        expected = candidate_manifest(c, state, source, meta, aligned, args.version_code)
+        actual = inspect_apk(aligned, args.sdk, args.java_home, verify_signature=False)
+        policy.validate_apk_contents(actual, expected)
+        inspect_dex(aligned, cli, out / 'dex-report.json', source, args.java_home)
+        verify_preserved_overlay(apk, aligned, cli, out, args.java_home)
+        require(sha256(apk) == args.input_sha256 and sha256(bundle) == inventory['mppSha256'],
+                'Input or patch bundle changed during verification')
+        require(git_head() == source and not source_dirty(), 'Cloud checkout changed')
+        print('PASS: unsigned APK inspection only. Signing and phone verification are still required.')
+        return None
     run(signing_command(tools, cli, keystore, args.key_alias, aligned, final, args.java_home), env=env)
     run([str(tools['zipalign']), '-c', '-P', '16', '4', str(final)])
     manifest = candidate_manifest(c, state, source, meta, final, args.version_code)

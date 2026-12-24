@@ -116,7 +116,7 @@ def sdk_tools(sdk=None) -> dict:
 
 
 def inspect_apk(apk: Path, sdk=None, java_home=None, verify_signature=True) -> dict:
-    """Public publication interface. Signature verification is optional for base inputs only."""
+    """Skip signatures only for base inputs or disposable unsigned inspection builds."""
     from scripts.personal.common import java_tool, run
     apk = Path(apk).resolve()
     require(apk.is_file() and apk.suffix.lower() == '.apk', 'Input must be a local APK file')
