@@ -4,13 +4,25 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing validated personal draft release tag
+        description: '기기 테스트 태그 (phone-test-숫자) 또는 검증된 personal-v 태그'
         required: true
         type: string
       apk_sha256:
         description: SHA256 of the exact APK that you tested and approved
         required: true
         type: string
+      reels:
+        description: '실기기에서 DM 영상과 소리, 상하 넘김 차단, DM 복귀, 별도 릴스 재생, 종료 후 연속 재생 차단을 확인했습니다'
+        type: boolean
+        default: false
+      surfaces:
+        description: '스토리, Notes, 계정 검색, 프로필, 알림 유지와 릴스 탭, 탐색 피드, 광고 차단을 확인했습니다'
+        type: boolean
+        default: false
+      reminders:
+        description: '권한 안내 반복 없음과 위 검사 결과를 확인했고 이 APK의 공개 배포를 승인합니다'
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -59,6 +71,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PERSONAL_TAG: ${{ inputs.tag }}
           APK_SHA256: ${{ inputs.apk_sha256 }}
-        run: python scripts/personal/publish_release.py --tag "$PERSONAL_TAG" --apk-sha256 "$APK_SHA256" --publish --ci-required
+          PHONE_TAG: ${{ inputs.tag }}
+          APPROVED: ${{ inputs.apk_sha256 }}
+          REELS: ${{ inputs.reels }}
+          SURFACES: ${{ inputs.surfaces }}
+          REMINDERS: ${{ inputs.reminders }}
+        run: |
+          if [[ "$PHONE_TAG" == phone-test-* ]]; then
+            python -m scripts.personal.phone promote
+          else
+            python scripts/personal/publish_release.py --tag "$PERSONAL_TAG" --apk-sha256 "$APK_SHA256" --publish --ci-required
+          fi
         # Controller also requires a configured required-reviewer rule. A
         # workflow-created environment without protection must fail closed.

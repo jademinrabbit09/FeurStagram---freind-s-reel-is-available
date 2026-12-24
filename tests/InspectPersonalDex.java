@@ -63,7 +63,7 @@ public class InspectPersonalDex {
         List<Method> contacts=new ArrayList<>(),primers=new ArrayList<>(),screens=new ArrayList<>();
         Set<String> resumeCalls=new HashSet<>(),ids=new HashSet<>();
         int reminderHooks=0;
-        boolean schedule=false, notify=false, tap=false, job=false, route=false;
+        boolean schedule=false, notify=false, tap=false, job=false, route=false, testRoute=false;
         Method automatic=null;
         Set<String> staticExtensionCalls=new HashSet<>(), extensionMethodDefinitions=new HashSet<>();
         int network=0,filters=0,personalCalls=0;
@@ -88,6 +88,7 @@ public class InspectPersonalDex {
                         }
                         if (type.getType().equals(PERSONAL)) {
                             route |= references.stream().anyMatch(s -> s.startsWith(EXTENSION+"personal/UpdateJob;->notifyOnce("));
+                            testRoute |= references.stream().anyMatch(s -> s.startsWith(EXTENSION+"personal/UpdateJob;->notifyTest("));
                         }
                         if(type.getType().equals(CONFIG)) {
                             for(String s:references) if(s.equals("com.bloks.www.bloks.ig.ndx.ci.entry.screen")
@@ -165,7 +166,7 @@ public class InspectPersonalDex {
         require(!(modernRequest || responseFilter) || (headersHook && bodyHook && uriBridge && statusBridge),
                 "Inherited response filter lost its dispatcher, request URI or HTTP status bridge");
         require(policy && personalCalls>=3,"Personal updater runtime missing or not wired");
-        require(schedule && notify && job && tap && route,"Update notification job, delivery or tap handler is missing");
+        require(schedule && notify && job && tap && route && testRoute,"Update notification job, delivery or tap handler is missing");
         staticExtensionCalls.removeAll(extensionMethodDefinitions);
         require(staticExtensionCalls.isEmpty(),"App hook targets missing after overlay: "+staticExtensionCalls);
         if(args.length>1)Files.writeString(Path.of(args[1]),"reelsPager=true\nreelsRefresh=true\nresponseFiltering=true\npermissionReminders=true\nupstreamNetwork="+network+"\nupstreamFilter="+filters+"\npersonalUpdater=true\npersonalCalls="+personalCalls+"\n");

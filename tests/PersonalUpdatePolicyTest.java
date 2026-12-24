@@ -22,6 +22,15 @@ public final class PersonalUpdatePolicyTest {
     private static int tests;
 
     public static void main(String[] args) throws Exception {
+        test("Private phone draft hints cannot select an arbitrary URL or version", () -> {
+            if (com.feurstagram.extension.personal.UpdatePolicy.phoneCode("refs/tags/phone-ready-386421782") != 386421782L)
+                throw new AssertionError("Ready hint missed");
+            for (String hint : new String[]{"refs/tags/phone-test-386421782", "refs/tags/phone-ready-0",
+                    "refs/tags/phone-ready-2147483647", "refs/tags/phone-ready-001", "refs/tags/phone-ready-12/evil",
+                    "https://github.com/other/releases", null})
+                if (com.feurstagram.extension.personal.UpdatePolicy.phoneCode(hint) != -1)
+                    throw new AssertionError("Unsafe hint");
+        });
         test("Notification deduplication and rollback", () -> {
             var p = com.feurstagram.extension.personal.UpdatePolicy.class;
             var alert = p.getMethod("shouldNotify",long.class,long.class,long.class);

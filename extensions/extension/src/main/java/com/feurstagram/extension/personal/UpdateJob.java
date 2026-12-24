@@ -69,9 +69,26 @@ public final class UpdateJob extends JobService {
     }
 
     static void notifyOnce(Context context, UpdatePolicy.Candidate candidate, long installed) {
+        Intent intent = new Intent(context, UpdateActivity.class)
+                .setAction(CHANNEL + "." + candidate.versionCode)
+                .putExtra("code", candidate.versionCode).putExtra("hash", candidate.sha256);
+        post(context, candidate.versionCode, installed, "notified", intent, "FeurStagram 업데이트 가능",
+                candidate.versionName + " · 눌러서 다운로드");
+    }
+
+    static void notifyTest(Context context, long code, long installed) {
+        // The browser retains the owner's GitHub session. Never put credentials in the APK.
+        Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/"
+                + UpdatePolicy.REPOSITORY + "/releases/tag/phone-test-" + code));
+        post(context, code, installed, "testNotified", intent, "FeurStagram 테스트 버전 준비됨",
+                "기기 확인 전 · GitHub에서 비공개 APK 받기 (" + code + ")");
+    }
+
+    private static void post(Context context, long code, long installed, String key, Intent intent,
+                             String title, String message) {
         SharedPreferences prefs = context.getSharedPreferences(CHANNEL, MODE_PRIVATE);
         if (!Config.isAutoUpdateEnabled() ||
-                !UpdatePolicy.shouldNotify(candidate.versionCode, installed, prefs.getLong("notified", 0))) return;
+                !UpdatePolicy.shouldNotify(code, installed, prefs.getLong(key, 0))) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null || (Build.VERSION.SDK_INT >= 24 && !manager.areNotificationsEnabled())) return;
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) return;
@@ -82,15 +99,11 @@ public final class UpdateJob extends JobService {
             if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) return;
             builder = new Notification.Builder(context, CHANNEL);
         } else builder = new Notification.Builder(context);
-        Intent intent = new Intent(context, UpdateActivity.class)
-                .setAction(CHANNEL + "." + candidate.versionCode)
-                .putExtra("code", candidate.versionCode).putExtra("hash", candidate.sha256);
         PendingIntent tap = PendingIntent.getActivity(context, ID, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         manager.notify(CHANNEL, ID, builder.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("FeurStagram 업데이트 가능")
-                .setContentText(candidate.versionName + " · 눌러서 다운로드")
+                .setContentTitle(title).setContentText(message)
                 .setContentIntent(tap).setAutoCancel(true).setOnlyAlertOnce(true).build());
-        prefs.edit().putLong("notified", candidate.versionCode).apply();
+        prefs.edit().putLong(key, code).apply();
     }
 }

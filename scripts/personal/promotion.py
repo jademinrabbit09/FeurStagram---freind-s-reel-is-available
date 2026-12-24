@@ -91,7 +91,8 @@ def validate_release_record(release,c,tag,draft):
 
 
 def asset_record(release,c,name):
-    require(name in ASSET_NAMES,'Unsupported release asset')
+    require(name in ASSET_NAMES or (name=='inspection.zip' and release.get('draft') is True
+            and re.fullmatch(r'ci-unsigned-[0-9a-f]{40}',release['tag_name'])), 'Unsupported release asset')
     matches=[a for a in release.get('assets',[]) if a.get('name')==name]
     require(len(matches)==1,f'Missing/ambiguous release asset: {name}')
     asset=matches[0]; ident=asset.get('id')
@@ -111,7 +112,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def download_asset(api,c,release,name,destination):
     """Handle GitHub's 200/302 asset API without forwarding tokens to storage."""
     asset=asset_record(release,c,name)
-    limit=1024*1024*1024 if name.endswith(('.apk','.mpp')) else 8*1024*1024
+    limit=1024*1024*1024 if name.endswith(('.apk','.mpp','.zip')) else 8*1024*1024
     require(asset['size']<=limit,'Asset exceeds allowed size')
     destination=Path(destination); destination.parent.mkdir(parents=True,exist_ok=True)
     url=asset['url']; opener=urllib.request.build_opener(NoRedirect)
@@ -198,7 +199,8 @@ def reverify_candidate(folder,c,cli,sdk=None,java_home=None,released=False):
 
 def upload_asset(api,c,release,file):
     file=Path(file); name=file.name
-    require(name in ASSET_NAMES,'Unsupported upload asset')
+    require(name in ASSET_NAMES or (name=='inspection.zip' and release.get('draft') is True
+            and re.fullmatch(r'ci-unsigned-[0-9a-f]{40}',release['tag_name'])), 'Unsupported upload asset')
     upload=f"https://uploads.github.com/repos/{c['repository']}/releases/{release['id']}/assets"
     require(release.get('upload_url')==upload+'{?name,label}','Unexpected GitHub upload host/repository')
     require(api.token,'Authenticated own-repository token required for draft assets')

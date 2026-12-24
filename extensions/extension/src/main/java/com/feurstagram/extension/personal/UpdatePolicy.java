@@ -28,6 +28,16 @@ public final class UpdatePolicy {
 
     private UpdatePolicy() {}
 
+    /** A ready tag can only announce a private phone test. It never authorizes installation. */
+    public static long phoneCode(String ref) {
+        String prefix = "refs/tags/phone-ready-";
+        if (ref == null || !ref.startsWith(prefix)) return -1;
+        String value = ref.substring(prefix.length());
+        if (!value.matches("[1-9][0-9]{0,9}")) return -1;
+        long code = Long.parseLong(value);
+        return code <= 2100000000L ? code : -1;
+    }
+
     public static boolean shouldNotify(long offered, long installed, long notified) {
         return offered > installed && offered > notified;
     }
