@@ -20,6 +20,8 @@ def sources = fileTree(new File(root, 'patches/src/main/kotlin')) { include '**/
 tasks.register('extensionClasses', JavaCompile) {
     source = fileTree(new File(root,'extensions/extension/src/main/java')) { include '**/*.java' }
     destinationDirectory = ext
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
     options.release = 17
     options.encoding = 'UTF-8'
     classpath = files(android)
