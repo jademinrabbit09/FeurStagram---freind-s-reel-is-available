@@ -133,10 +133,15 @@ def inspect_dex(apk, cli, out, source_commit, java_home=None):
 
 def build_bundle(env, java_home=None):
     # A clean forced compilation prevents an old MPP from masquerading as this source.
+    from scripts.personal.fetch_tools import fetch, fetch_library
+    fetch()
+    fetch_library()
     started = time.time_ns()
     gradle = ['cmd.exe', '/c', 'gradlew.bat'] if os.name == 'nt' else ['bash', str(ROOT / 'gradlew')]
-    output = run(gradle + ['--no-daemon', ':patches:clean', ':patches:build', ':patches:check', '--rerun-tasks'], env=env)
-    bundles = list((ROOT / 'patches/build/libs').glob('*.mpp'))
+    clean_env = {k:v for k,v in env.items() if k not in
+                 ('PERSONAL_KEYSTORE_PASSWORD','PERSONAL_KEY_PASSWORD','GITHUB_TOKEN','GH_TOKEN')}
+    output = run(gradle + ['-p', 'custom/public-build', '--no-daemon', 'clean', 'build', '--rerun-tasks'], env=clean_env)
+    bundles = list((ROOT / 'custom/public-build/build/libs').glob('*.mpp'))
     require(len(bundles) == 1 and bundles[0].stat().st_mtime_ns >= started,
             'Gradle did not create exactly one fresh patch bundle')
     return bundles[0], output

@@ -12,7 +12,7 @@
 4. `main`의 branch protection 또는 ruleset에 PR 검토와 `Personal source tests`, `Personal compiled patches` 성공을 요구합니다. force push와 삭제는 허용하지 않습니다. 새 후보를 만드는 봇에는 `main` 우회 병합 권한을 주지 않습니다.
 5. 포크의 Actions에서 예약 workflow가 비활성화돼 있다면 `Sync upstream releases`를 활성화합니다. 공개 저장소에서 60일간 활동이 없으면 예약이 자동 비활성화될 수 있고, 예약 실행은 지연될 수 있습니다. 일회 실행은 Actions의 **Run workflow**로 할 수 있습니다. [GitHub 이벤트 문서](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)를 참고하세요.
 
-토큰이 없거나 유효하지 않으면 Gradle 작업은 실패로 표시됩니다. 별도의 Python/Java 소스 시험은 실행되지만 그 성공만으로 컴파일 검증을 대체할 수 없습니다. 외부 포크 PR에는 secret이 전달되지 않으므로 승인할 코드를 검토한 후 개인 저장소의 후보 브랜치에서 전체 CI를 실행합니다. `pull_request_target`은 사용하지 않습니다.
+공개 의존성의 해시가 일치하지 않으면 Gradle 작업 전에 중단합니다. Python/Java 시험과 패치 컴파일이 모두 통과해야 합니다. 소스 CI에 서명키나 비밀 토큰이 필요하지 않습니다.
 
 워크플로의 Action은 2026-10-14에 공식 API의 최신 stable tag와 커밋을 확인해 전체 SHA로 고정했습니다. 모두 Node 24를 사용합니다. GitHub는 Node 20 Action 런타임을 종료했으므로 과거 버전으로 되돌리지 않습니다. [GitHub 런타임 변경 공지](https://github.blog/changelog/2026-09-23-node-20-is-no-longer-available-in-github-actions/)를 참고하세요.
 

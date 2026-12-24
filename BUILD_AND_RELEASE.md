@@ -5,7 +5,7 @@
 ## 먼저 준비할 것
 
 - JDK 21, Python 3.12, Android SDK command-line tools와 platform 36/build-tools 36.0.0을 설치하고 `ANDROID_HOME`과 도구 경로를 지정합니다. [Android sdkmanager 문서](https://developer.android.com/tools/sdkmanager)의 설치 및 라이선스 절차를 따릅니다.
-- Morphe registry 접근에는 classic PAT의 `read:packages` 권한을 사용합니다. 로컬 `GITHUB_ACTOR`와 `GITHUB_TOKEN`, 또는 저장소 밖 `~/.gradle/gradle.properties`의 `gpr.user`·`gpr.key`를 사용합니다. 토큰을 소스에 쓰지 않습니다. [GitHub Gradle registry 문서](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry)를 참고하세요.
+- 개인 후보 빌드는 `custom/public-build`와 해시를 고정한 Morphe 공개 라이브러리를 사용합니다. 원본의 별도 Gradle 플러그인 빌드에는 GitHub Packages 인증이 필요할 수 있습니다.
 - 사용자가 신뢰하는 단일 stock Instagram APK와 SHA256, 획득 출처를 준비합니다. 기본 `full` 모드는 이 입력에 업스트림 기본 패치, 개인 패치와 `Clone`을 함께 적용합니다. CI에서 Instagram APK를 수집하거나 다운로드하지 않습니다.
 - 현재 설치 앱과 같은 인증서를 가진 **기존 BKS 키 저장소**와 alias `Morphe`를 사용합니다. 새 키, 대체 키와 임시 테스트 키를 릴리스에 사용할 수 없습니다.
 - `custom/upstream-state.json`과 실제 후보 소스를 검토하고 작업 트리를 정리합니다. 공개할 소스는 `main`에 검토돼 있어야 하며 manifest의 `sourceCommit`과 정확히 일치하는 source CI 성공이 필요합니다.
@@ -19,10 +19,11 @@
 ```sh
 python scripts/personal/verify_source.py --unit-only
 python scripts/personal/fetch_tools.py
-python scripts/personal/verify_source.py --gradle --cli tools/morphe-desktop-1.18.1-all.jar
+./gradlew -p custom/public-build clean build
+python scripts/personal/verify_source.py --bundle custom/public-build/build/libs/patches-personal.mpp --cli tools/morphe-desktop-1.18.1-all.jar
 ```
 
-첫 명령은 `test_personal_*.py`와 Java update policy 시험을 수행합니다. Gradle 명령은 `:patches:build :patches:check`, 컴파일된 MPP의 실제 패치 inventory와 DEX 가드 회귀 시험을 검사합니다. source CI artifact는 MPP와 소스 검증 JSON/보고서만 담습니다. 이 단계는 최종 Instagram APK에 필수 패치가 적용됐다는 증거가 아닙니다.
+첫 명령은 `test_personal_*.py`와 Java 정책 시험을 수행합니다. Gradle로 MPP를 빌드한 뒤 실제 패치 등록과 DEX 회귀 시험을 확인합니다. CI 결과에는 MPP와 소스 검증 보고서만 담습니다. 최종 APK 검증은 별도로 진행합니다.
 
 ## 로컬 후보 만들기
 

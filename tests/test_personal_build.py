@@ -184,10 +184,10 @@ class CandidatePipelineTests(unittest.TestCase):
 
     def test_old_bundle_cannot_be_reused_after_a_no_output_gradle_run(self):
         with tempfile.TemporaryDirectory(dir=TMP) as folder:
-            root = Path(folder); libs = root / 'patches/build/libs'; libs.mkdir(parents=True)
+            root = Path(folder); libs = root / 'custom/public-build/build/libs'; libs.mkdir(parents=True)
             (libs / 'stale.mpp').write_bytes(b'previous source bundle')
             os.utime(libs / 'stale.mpp', (1, 1))
-            with patch('scripts.personal.build_candidate.ROOT', root), patch('scripts.personal.build_candidate.run', return_value='no bundle created'):
+            with patch('scripts.personal.build_candidate.ROOT', root), patch('scripts.personal.build_candidate.run', return_value='no bundle created'), patch('scripts.personal.fetch_tools.fetch'), patch('scripts.personal.fetch_tools.fetch_library'):
                 with self.assertRaises(policy.PolicyError):
                     build_candidate.build_bundle({})
 
