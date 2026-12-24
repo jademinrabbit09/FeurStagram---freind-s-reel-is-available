@@ -22,6 +22,14 @@ public final class PersonalUpdatePolicyTest {
     private static int tests;
 
     public static void main(String[] args) throws Exception {
+        test("Notification deduplication and rollback", () -> {
+            var p = com.feurstagram.extension.personal.UpdatePolicy.class;
+            var alert = p.getMethod("shouldNotify",long.class,long.class,long.class);
+            if (!(boolean)alert.invoke(null, 200L,199L,0L)
+                    || (boolean)alert.invoke(null,200L,199L,200L)
+                    || (boolean)alert.invoke(null,199L,200L,0L)
+                    || (boolean)alert.invoke(null,200L,199L,201L)) throw new AssertionError("Duplicate/old alert");
+        });
         try {
             policy = Class.forName("com.feurstagram.extension.personal.UpdatePolicy");
         } catch (ClassNotFoundException missing) {

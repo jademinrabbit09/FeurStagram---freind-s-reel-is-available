@@ -28,6 +28,10 @@ public final class UpdatePolicy {
 
     private UpdatePolicy() {}
 
+    public static boolean shouldNotify(long offered, long installed, long notified) {
+        return offered > installed && offered > notified;
+    }
+
     /** Immutable snapshot of validated manifest and GitHub asset facts. */
     public static final class Candidate {
         public final String tag, manifestUrl, apkUrl, sha256, versionName;

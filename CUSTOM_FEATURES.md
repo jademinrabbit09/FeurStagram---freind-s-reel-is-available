@@ -35,7 +35,9 @@ APK에는 `feur.personal.repository`, `feur.personal.patchVersion`, `feur.person
 
 ## 개인 업데이트 동작
 
-설정의 업데이트 확인은 별도 `PersonalUpdateChecker`를 사용합니다. 업스트림 `UpdateChecker.java`는 유지하며 개인 앱의 호출 경로만 분리합니다. 자동 확인의 기본값은 꺼짐이고, 수동 확인도 개인 저장소의 검증된 stable 릴리스만 조회합니다.
+설정의 업데이트 확인은 `PersonalUpdateChecker`를 사용합니다. 자동 확인은 기본으로 켜져 있으며 저장된 끄기 설정을 존중합니다. 앱을 처음 열면 `UpdateJob`이 네트워크 연결 시 약 6시간 주기로 확인합니다. Android가 실행을 늦출 수 있습니다. 기기 알림을 끄면 앱에서 권한을 재촉하지 않습니다. 설정의 수동 확인은 계속 사용할 수 있습니다.
+
+같은 버전 알림은 한 번만 표시합니다. 알림을 누르면 외부에서 직접 실행할 수 없는 `UpdateActivity`가 최신 릴리스의 버전과 해시를 다시 확인하고 APK를 내려받습니다. Android 설치 승인 전에는 기존 앱이 유지됩니다.
 
 공개 릴리스에는 `personal-release.json`과 `feurstagram-personal-clone.apk`가 있어야 합니다. Manifest의 schema·저장소·태그·기능·패키지·버전·서명·출처와 `checks.sourceCi`, `checks.patches`, `checks.dex`, `checks.device`가 검증돼야 업데이트 후보가 됩니다. 다운로드와 설치는 사용자가 승인하며 Android 설치 확인도 거칩니다. 다운로드 후 크기·SHA256·APK 패키지·버전·단일 인증서·개인 메타데이터를 다시 확인합니다.
 

@@ -68,22 +68,66 @@ public final class PersonalUpdateChecker {
         ProfileSettingsButton.refreshBadges();
     }
 
-    /** Optional check once per process; it can only show an approval dialog. */
+    /** Register the periodic check once per launch, even when an old job needs cancellation. */
     public static void check(Context context) {
-        if (context == null || !CHECKED.compareAndSet(false, true) || !Config.isAutoUpdateEnabled()) return;
-        startCheck(context, false);
+        if (context != null && CHECKED.compareAndSet(false, true)) configure(context);
+    }
+
+    public static void configure(Context context) {
+        Context app = context.getApplicationContext();
+        if (app == null) return;
+        new Thread(() -> {
+            try { UpdateJob.schedule(app); } catch (RuntimeException ignored) { /* launch check still works */ }
+            if (Config.isAutoUpdateEnabled()) backgroundCheck(app, () -> true);
+            else {
+                setUpdatePending(false);
+                UpdateJob.clear(app);
+            }
+        }, "feur-schedule").start();
+    }
+
+    interface Active { boolean get(); }
+
+    static void backgroundCheck(Context app, Active active) {
+        if (!CHECKING.compareAndSet(false, true)) return;
+        try {
+            Offer offer = loadOffer(API + "latest");
+            if (!active.get() || !Config.isAutoUpdateEnabled()) return;
+            Map<String, Object> current = installed(app);
+            boolean newer = offer != null && UpdatePolicy.isNewer(offer.candidate, current);
+            setUpdatePending(newer);
+            if (newer) UpdateJob.notifyOnce(app, offer.candidate, (long) current.get("versionCode"));
+            else UpdateJob.clear(app);
+        } catch (Exception ignored) {
+            // No official fallback, no permission prompts. Retry at the next scheduled check.
+        } finally { CHECKING.set(false); }
+    }
+
+    static void onTap(UpdateActivity activity, long code, String digest) {
+        new Thread(() -> {
+            try {
+                Offer offer = loadOffer(API + "latest");
+                if (offer == null || !Config.isAutoUpdateEnabled() || offer.candidate.versionCode != code
+                        || !offer.candidate.sha256.equals(digest) || !UpdatePolicy.isNewer(offer.candidate, installed(activity))) {
+                    throw new IOException("Offer changed");
+                }
+                UI.post(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    activity.message("다운로드 후 Android 설치 확인 창에서 승인해 주세요.");
+                    beginDownload(activity, offer.candidate);
+                });
+            } catch (Exception failure) {
+                UI.post(() -> activity.message("이 알림의 버전을 확인할 수 없습니다. 설정에서 업데이트를 다시 확인해 주세요."));
+            }
+        }, "feur-tap").start();
     }
 
     /** Settings and the debug bridge both enter the exact same personal path. */
     public static void checkNow(Context context) {
         if (context == null) return;
         toast(context, "Checking personal releases…");
-        startCheck(context, true);
-    }
-
-    private static void startCheck(Context context, boolean manual) {
         if (!CHECKING.compareAndSet(false, true)) {
-            if (manual) toast(context, "A personal update check is already running");
+            toast(context, "A personal update check is already running");
             return;
         }
         new Thread(() -> {
@@ -91,7 +135,7 @@ public final class PersonalUpdateChecker {
                 Offer offer = loadOffer(API + "latest");
                 if (offer == null) {
                     setUpdatePending(false);
-                    if (manual) toast(context, "No published personal update yet");
+                    toast(context, "No published personal update yet");
                     return;
                 }
                 if (UpdatePolicy.isNewer(offer.candidate, installed(context))) {
@@ -99,10 +143,10 @@ public final class PersonalUpdateChecker {
                     UI.post(() -> approve(context, offer));
                 } else {
                     setUpdatePending(false);
-                    if (manual) toast(context, "The installed personal build is up to date");
+                    toast(context, "The installed personal build is up to date");
                 }
             } catch (Exception rejected) {
-                if (manual) toast(context, "Personal update unavailable: " + reason(rejected));
+                toast(context, "Personal update unavailable: " + reason(rejected));
             } finally {
                 CHECKING.set(false);
             }
@@ -246,7 +290,10 @@ public final class PersonalUpdateChecker {
                 // Only this task's uniquely created cache file is ever removed.
                 if (ownDownload != null) ownDownload.delete();
                 if (!committed) INSTALLING.set(false);
-                UI.post(progress::finish);
+                UI.post(() -> {
+                    progress.finish();
+                    if (context instanceof UpdateActivity) ((UpdateActivity)context).finish();
+                });
             }
         }, "feur-personal-download").start();
     }
@@ -359,7 +406,10 @@ public final class PersonalUpdateChecker {
             UI.post(() -> { bar.setProgress((int) percent); status.setText("Downloading personal build… " + percent + "%"); });
         }
         void status(String message) { UI.post(() -> status.setText(message)); }
-        void finish() { dialog.setOnCancelListener(null); dialog.dismiss(); }
+        void finish() {
+            dialog.setOnCancelListener(null);
+            if (dialog.isShowing()) dialog.dismiss();
+        }
     }
 
     private static PackageInfo currentPackage(Context context) throws PackageManager.NameNotFoundException {

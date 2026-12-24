@@ -40,6 +40,12 @@ public final class PersonalBuildIdentityTest {
             equal(markers.get("feur.personal.upstreamCommit"), UPSTREAM, "Upstream commit marker");
             equal(markers.get("feur.personal.features"), "dm-single-reel,dm-return,reels-tab-block,explore-block,stories-notes-account-access,upstream-ad-block", "Feature marker");
             equal(markers.size(), 7, "Exactly six personal markers should be added");
+            Element job = (Element) application.getElementsByTagName("service").item(0);
+            equal(job.getAttribute("android:name"), "com.feurstagram.extension.personal.UpdateJob", "Job service");
+            equal(job.getAttribute("android:permission"), "android.permission.BIND_JOB_SERVICE", "System-bound only");
+            Element tap = (Element) application.getElementsByTagName("activity").item(1);
+            equal(tap.getAttribute("android:name"), "com.feurstagram.extension.personal.UpdateActivity", "Tap activity");
+            equal(tap.getAttribute("android:exported"), "false", "Private notification activity");
         });
         test("valid base version regex matches numeric dots rather than literal backslashes", () -> {
             Document document = stock();

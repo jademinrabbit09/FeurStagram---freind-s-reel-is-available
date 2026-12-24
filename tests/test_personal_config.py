@@ -53,7 +53,9 @@ public class CheckDefaults {
         check(!Config.isStoriesBlocked() && !Config.isNotificationsButtonBlocked(), "Stories/notifications default");
         check(Config.isExploreBlocked() && Config.isReelsBlocked() && Config.isAdsBlocked(), "Content block default");
         check(Config.isNavTabShown("nav_show_search") && !Config.isReelsTabShown(), "Search / Reels navigation default");
-        check(!Config.isAutoUpdateEnabled(), "Auto update default");
+        check(Config.isAutoUpdateEnabled(), "Check by default, never auto-install");
+        Config.setBlocked("auto_update", false);
+        check(!Config.isAutoUpdateEnabled(), "Existing opt-out must survive");
         check(Config.hidePermissionReminders(), "Permission reminders visible by default");
         check(Config.skipLocationPrimer(), "Extra primer when location is denied");
         for (String access : new String[]{"FINE", "COARSE"}) {

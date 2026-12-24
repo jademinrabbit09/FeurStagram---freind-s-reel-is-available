@@ -178,9 +178,9 @@ public final class Config {
         prefs.edit().putBoolean("hardcore_mode", true).apply();
     }
 
-    /** Whether to check the personal GitHub repository on launch. Off by default. */
+    /** Checks are automatic by default. A saved opt-out always wins. */
     public static boolean isAutoUpdateEnabled() {
-        return getBlocked("auto_update", false);
+        return getBlocked("auto_update", true);
     }
 
     /**

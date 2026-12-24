@@ -829,7 +829,8 @@ public final class Settings {
 
     private static void buildUpdates(Context context, LinearLayout column) {
         LinearLayout updates = addGroup(context, column);
-        addRow(context, updates, "Automatic update check", "auto_update", Config.isAutoUpdateEnabled());
+        addRow(context, updates, "Automatic update check", "auto_update", Config.isAutoUpdateEnabled(),
+                () -> PersonalUpdateChecker.configure(context));
         sealGroup(context, updates);
 
         Button checkUpdate = makeButton(context, "Check for updates", SURFACE_CONTAINER_HIGH, ON_SURFACE, true);
@@ -1352,7 +1353,7 @@ public final class Settings {
     }
 
     private static String supportText(String key) {
-        if (key.equals("auto_update")) return "Check GitHub for a new version on launch.";
+        if (key.equals("auto_update")) return "Notify me about personal GitHub updates. Tap to download, then approve installation in Android.";
         if (key.equals("block_ads")) return "Block sponsored ads across Instagram.";
         if (key.equals("block_comments")) return "Hide comment buttons, counts and lists on posts, Reels and stories.";
         if (key.equals("ghost_dm_seen")) {

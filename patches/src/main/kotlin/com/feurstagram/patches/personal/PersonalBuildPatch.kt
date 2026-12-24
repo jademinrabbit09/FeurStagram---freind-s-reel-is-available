@@ -91,6 +91,13 @@ fun stampPersonalBuildIdentity(
     val applications = manifest.getElementsByTagName("application")
     require(applications.length == 1) { "Ambiguous application manifest" }
     val application = applications.item(0) as Element
+    val personal = "com.feurstagram.extension.personal."
+    for (kind in listOf("activity", "service")) {
+        val nodes = application.getElementsByTagName(kind)
+        require((0 until nodes.length).none {
+            (nodes.item(it) as Element).getAttribute("android:name").startsWith(personal)
+        }) { "Duplicate personal notification component" }
+    }
     val existing = application.getElementsByTagName("meta-data")
     for (index in existing.length - 1 downTo 0) {
         val item = existing.item(index) as Element
@@ -108,6 +115,17 @@ fun stampPersonalBuildIdentity(
     )
     manifest.setAttribute("android:versionCode", versionCode.toString())
     manifest.setAttribute("android:versionName", "$baseVersion-personal.$PATCH_VERSION")
+    application.appendChild(document.createElement("service").apply {
+        setAttribute("android:name", personal + "UpdateJob")
+        setAttribute("android:permission", "android.permission.BIND_JOB_SERVICE")
+        setAttribute("android:exported", "true")
+    })
+    application.appendChild(document.createElement("activity").apply {
+        setAttribute("android:name", personal + "UpdateActivity")
+        setAttribute("android:exported", "false")
+        setAttribute("android:excludeFromRecents", "true")
+        setAttribute("android:theme", "@android:style/Theme.Material.Light.NoActionBar")
+    })
     markers.forEach { (name, value) ->
         application.appendChild(document.createElement("meta-data").apply {
             setAttribute("android:name", name)
