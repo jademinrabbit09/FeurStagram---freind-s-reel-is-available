@@ -7,7 +7,7 @@
 다음은 저장소 소유자가 명시적으로 설정할 항목입니다. 코드 PR은 설정을 변경하거나 APK를 공개하지 않습니다.
 
 1. 세 워크플로와 개인 유지보수 코드를 검토해 기본 브랜치 `main`에 병합합니다. schedule은 기본 브랜치의 워크플로만 실행되므로 PR 또는 후보 브랜치에 파일이 있는 것만으로 작동하지 않습니다.
-2. 저장소 **Settings → Actions → General**에서 Actions를 활성화하고, workflow가 pull request를 만들 수 있도록 **Allow GitHub Actions to create and approve pull requests**를 켭니다. 필요한 권한은 워크플로별로 명시합니다. 자동 PR 승인을 수행하는 코드는 없습니다.
+2. 예약 워크플로는 PR 읽기 권한만 사용합니다. `--compare-only`로 개인 후보 브랜치를 만들고 Actions 실행 요약에 비교 링크와 충돌 파일을 표시하며, 후보 CI도 실행합니다. 기존 PR이 있다면 그 링크를 사용합니다. PR 자동 승인 권한은 필요하지 않습니다.
 3. 소스 CI는 `custom/public-build`에서 공개 Morphe CLI와 라이브러리의 고정 해시를 검사한 뒤 Java, D8, Kotlin을 실행합니다. 개인 패키지 토큰과 APK 서명키 없이 실행합니다.
 4. `main`의 branch protection 또는 ruleset에 PR 검토와 `Personal source tests`, `Personal compiled patches` 성공을 요구합니다. force push와 삭제는 허용하지 않습니다. 새 후보를 만드는 봇에는 `main` 우회 병합 권한을 주지 않습니다.
 5. 포크의 Actions에서 예약 workflow가 비활성화돼 있다면 `Sync upstream releases`를 활성화합니다. 공개 저장소에서 60일간 활동이 없으면 예약이 자동 비활성화될 수 있고, 예약 실행은 지연될 수 있습니다. 일회 실행은 Actions의 **Run workflow**로 할 수 있습니다. [GitHub 이벤트 문서](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)를 참고하세요.

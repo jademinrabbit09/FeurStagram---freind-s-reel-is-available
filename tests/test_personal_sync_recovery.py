@@ -203,6 +203,15 @@ class SyncRecoveryTest(unittest.TestCase):
         self.assertFalse(self.api.posts('/pulls'))
         self.assertEqual(self.api.posts('/dispatches'), [{'ref': 'codex/upstream-13'}])
 
+    def test_read_only_pr_mode_runs_ci_once_and_links_to_the_candidate(self):
+        candidate = self.existing_candidate()
+        for _ in range(2):
+            result = sync.recover_pr_and_ci(self.api, CONFIG, candidate, allow_create=False)
+            self.assertEqual(result['pull_request_state'], 'comparison')
+            self.assertEqual(result['pull_request'], 'https://github.com/owner/personal/compare/main...codex/upstream-13')
+        self.assertFalse(self.api.posts('/pulls'))
+        self.assertEqual(self.api.posts('/dispatches'), [{'ref': 'codex/upstream-13'}])
+
     def test_existing_exact_head_run_prevents_duplicate_dispatch(self):
         candidate = self.existing_candidate()
         self.api.pull('codex/upstream-13', candidate['candidate_commit'])

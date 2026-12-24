@@ -218,18 +218,19 @@ APK release is a separate manual workflow; source CI cannot publish an APK.
 """
 
 
-def recover_pr_and_ci(api, c, result):
+def recover_pr_and_ci(api, c, result, allow_create=True):
     branch = result['branch']
     pr = find_candidate_pr(api, c, branch)
     if pr and pr['state'] == 'closed':
         return dict(result, pull_request=pr['html_url'], pull_request_state='closed', recovery='closed-candidate')
-    if pr is None:
+    if pr is None and allow_create:
         title = f"{'Blocked: ' if result['status'] in ('conflict','blocked') else ''}upstream {result['tag']} — preserve personal Reel controls"
         pr = api.request(f"/repos/{c['repository']}/pulls", 'POST',
                          {'title': title, 'body': candidate_pr_body(result), 'head': branch,
                           'base': c['stable_branch'], 'draft': True, 'maintainer_can_modify': True})
-    require(pr.get('head', {}).get('sha') == result['candidate_commit'],
-            'Candidate PR head changed; rerun synchronization')
+    if pr is not None:
+        require(pr.get('head', {}).get('sha') == result['candidate_commit'],
+                'Candidate PR head changed; rerun synchronization')
     page = 1
     found = False
     while True:
@@ -248,7 +249,9 @@ def recover_pr_and_ci(api, c, result):
                 'Candidate branch changed before CI dispatch; rerun synchronization')
         # Token-created events may not trigger checks. Dispatch only missing exact-head CI.
         api.request(f"/repos/{c['repository']}/actions/workflows/personal-ci.yml/dispatches", 'POST', {'ref': branch})
-    return dict(result, pull_request=pr['html_url'], pull_request_state='open',
+    compare = f"https://github.com/{c['repository']}/compare/{c['stable_branch']}...{branch}"
+    return dict(result, pull_request=pr['html_url'] if pr else compare,
+                pull_request_state='open' if pr else 'comparison',
                 ci_dispatch='already-present' if found else 'dispatched')
 
 
@@ -289,6 +292,7 @@ def discover(root, api, c):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply',action='store_true',help='Create candidate branch, push and own-repository draft PR')
+    parser.add_argument('--compare-only',action='store_true',help='Use a comparison link instead of requesting PR write access')
     parser.add_argument('--root',type=Path,default=Path(__file__).resolve().parents[2])
     args = parser.parse_args()
     c = config(); api = GitHub()
@@ -322,7 +326,14 @@ def main():
                   if changed_tag else prepare_candidate(args.root,f"origin/{c['stable_branch']}",release,branch))
         git(args.root,'push','origin',f'HEAD:refs/heads/{branch}')
     require(result['commit'] == release['commit'], 'Candidate does not describe the observed tag commit')
-    print(json.dumps(recover_pr_and_ci(api, c, result),indent=2))
+    outcome = recover_pr_and_ci(api, c, result, allow_create=not args.compare_only)
+    if args.compare_only and os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary_file:
+            summary_file.write(f"### {release['tag_name']} ({outcome['status']})\n\n")
+            summary_file.write(f"[Review changes]({outcome['pull_request']}) · `{outcome['candidate_commit']}`\n\n")
+            for path in outcome.get('conflicts', []):
+                summary_file.write('    ' + ascii(path) + '\n')
+    print(json.dumps(outcome,indent=2))
 
 
 if __name__ == '__main__':
