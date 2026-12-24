@@ -5,7 +5,7 @@
   "commit": "c32a4a84c25ae3054186da9f1f59247322c2a17f",
   "previous_source_commit": "496b4c3c519e3b88107072487a5c449c494a23a2",
   "branch": "codex/upstream-478790950",
-  "status": "conflict",
+  "status": "resolved",
   "conflicts": [
     "NOTICE",
     "extensions/extension/src/main/java/com/feurstagram/extension/Settings.java"
