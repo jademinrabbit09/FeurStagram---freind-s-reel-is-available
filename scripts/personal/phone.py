@@ -96,10 +96,14 @@ def output(key,value):
 def plan(api):
     verify_main(api)
     history = list(releases(api))
-    if any(r['target_commitish']==git_head() and r['tag_name'].startswith('phone-test-')
-           and r['body'] and 'Phone test ready' in r['body'] for r in history):
-        print('Phone build already delivered for this source')
-        return
+    for r in history:
+        if (r['target_commitish']==git_head() and re.fullmatch('phone-test-[0-9]+',r['tag_name'])
+                and r.get('body') and 'Phone test ready' in r['body']):
+            ready = 'phone-ready-'+r['tag_name'][11:]
+            require(api.request(BASE+'/git/ref/tags/'+ready)['object']['sha']==git_head(),
+                    'Phone hint missing or moved')
+            print('Phone build already delivered for this source')
+            return
     tags = [r['tag_name'] for r in history if r['target_commitish']!=git_head()]
     floor = next_code(0,published_floor(api,C),tags)-1
     output('floor',floor)
@@ -125,8 +129,14 @@ def stage(api):
     digest = asset['digest'].removeprefix('sha256:')
     require(policy.SHA256.fullmatch(digest),'No upload checksum')
     if sha256(file)!=digest:
-        # Only resume the already staged bytes. Never replace a previously reviewed build.
-        print('Resuming original inspected archive for this commit')
+        # Resume a previous upload only when the actual APK and provenance match.
+        original = WORK/'previous.zip'
+        download_asset(api,C,item,file.name,original)
+        with ZipFile(original) as z:
+            check_names(z.namelist())
+            require(z.getinfo('inspection.json').file_size < 65536 and
+                    json.loads(z.read('inspection.json')) == read_json(WORK/'stage/inspection.json'),
+                    'Previous stage differs. Do not sign a stale candidate.')
     output('digest',digest)
     print('Review source',git_head(),'and inspection archive',digest)
 
@@ -213,8 +223,8 @@ def deliver(api):
                f"[APK 다운로드]({asset_record(item,C,C['apk_asset'])['browser_download_url']})\n\n"
                f"SHA-256 \x60{m['apk']['sha256']}\x60\n\n"
                f"[기기 확인 후 정식 배포 승인](https://github.com/{REPO}/actions/workflows/publish-personal-release.yml)")
-    api.request(BASE+f"/releases/{item['id']}",'PATCH',{'body':message})
     ensure_source_tag(api,C,dict(tag=f'phone-ready-{code}',sourceCommit=git_head()))
+    api.request(BASE+f"/releases/{item['id']}",'PATCH',{'body':message})
     print(item['html_url'])
     with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as out:
         print(message,file=out)
