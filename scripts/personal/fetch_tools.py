@@ -9,6 +9,23 @@ from scripts.personal.common import ROOT, check_cli
 from scripts.personal.policy import config, require, sha256
 
 
+def fetch_library():
+    name = 'morphe-patches-library-1.2.0.jar'
+    digest = '06b7de07067ba7126010565bcf6e4d7d017beaefa1d5be63bdc13bae5202bded'
+    target = ROOT/'tools'/name
+    target.parent.mkdir(exist_ok=True)
+    if not target.exists():
+        url = f'https://github.com/MorpheApp/morphe-patches-library/releases/download/v1.2.0/{name}'
+        with urllib.request.urlopen(url, timeout=60) as response:
+            data = response.read(32*1024*1024)
+        import hashlib
+        require(hashlib.sha256(data).hexdigest() == digest, 'Unexpected Morphe helper library')
+        with target.open('xb') as dest:
+            dest.write(data)
+    require(sha256(target) == digest, 'Morphe helper library SHA256 mismatch')
+    return target
+
+
 def fetch():
     c = config(); version = c['cli']['version']
     require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version), 'Invalid pinned CLI version')
@@ -34,3 +51,4 @@ def fetch():
 
 if __name__ == '__main__':
     print(f'Verified CLI: {fetch()}')
+    print(f'Verified library: {fetch_library()}')

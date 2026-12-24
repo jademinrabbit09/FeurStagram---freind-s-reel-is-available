@@ -1,0 +1,60 @@
+// Reproduce the verified local compiler path without a GitHub Packages token.
+plugins { id 'base' }
+repositories { mavenCentral() }
+configurations { compiler }
+dependencies {
+    compiler 'org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.10'
+    compiler 'org.jetbrains.kotlin:kotlin-stdlib:2.2.10'
+    compiler 'org.jetbrains:annotations:23.0.0'
+}
+def root = file('../..')
+def sdk = file(System.getenv('ANDROID_HOME') ?: 'missing-sdk')
+def android = new File(sdk, 'platforms/android-36/android.jar')
+def d8 = new File(sdk, 'build-tools/36.0.0/lib/d8.jar')
+def cli = new File(root, 'tools/morphe-desktop-1.18.1-all.jar')
+def helpers = new File(root, 'tools/morphe-patches-library-1.2.0.jar')
+def ext = layout.buildDirectory.dir('extension')
+def dex = layout.buildDirectory.dir('dex')
+def kotlinOut = layout.buildDirectory.dir('patches')
+def sources = fileTree(new File(root, 'patches/src/main/kotlin')) { include '**/*.kt' }
+tasks.register('extensionClasses', JavaCompile) {
+    source = fileTree(new File(root,'extensions/extension/src/main/java')) { include '**/*.java' }
+    destinationDirectory = ext
+    options.release = 17
+    options.encoding = 'UTF-8'
+    classpath = files(android)
+}
+def extensionJar = tasks.register('extensionJar', Jar) {
+    dependsOn 'extensionClasses'
+    archiveFileName = 'extension.jar'
+    destinationDirectory = layout.buildDirectory.dir('intermediate')
+    from ext
+}
+tasks.register('extensionDex', JavaExec) {
+    dependsOn extensionJar
+    classpath = files(d8)
+    mainClass = 'com.android.tools.r8.D8'
+    doFirst { dex.get().asFile.mkdirs() }
+    args '--release','--min-api','23','--lib',android,'--output',dex.get().asFile,extensionJar.get().archiveFile.get().asFile
+}
+tasks.register('compilePatches', JavaExec) {
+    mainClass = 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'
+    classpath = configurations.compiler + files(cli)
+    doFirst {
+        args '-Xcontext-parameters','-Xskip-metadata-version-check','-no-stdlib','-no-reflect',
+            '-jvm-target','11','-classpath',(files(cli, helpers) + configurations.compiler).asPath,
+            '-d',kotlinOut.get().asFile
+        args sources.files*.absolutePath.sort()
+    }
+}
+def bundle = tasks.register('bundle', Jar) {
+    dependsOn 'compilePatches','extensionDex'
+    archiveFileName = 'patches-personal.mpp'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    from kotlinOut
+    from(zipTree(helpers)) { exclude 'META-INF/MANIFEST.MF' }
+    from(dex) { include 'classes.dex'; into 'extensions'; rename 'classes.dex','extension.mpe' }
+    manifest { attributes('Name':'Feurstagram Personal Patches','Version':'2.0.0',
+        'Patcher-Version':'1.15.1','License':'GPLv3','Description':'Personal FeurStagram') }
+}
+tasks.named('assemble') { dependsOn bundle }

@@ -45,16 +45,7 @@ jobs:
     name: Personal compiled patches
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      GITHUB_TOKEN: ${{ secrets.MORPHE_PACKAGES_TOKEN }}
-      GITHUB_ACTOR: ${{ github.repository_owner }}
     steps:
-      - name: Require Morphe package registry credentials
-        run: |
-          if [ -z "$GITHUB_TOKEN" ]; then
-            echo '::error::MORPHE_PACKAGES_TOKEN is required (classic PAT with read:packages); compiled patch verification has not run.'
-            exit 1
-          fi
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,13 +76,15 @@ jobs:
       - name: Fetch hash-pinned official Morphe CLI
         run: python scripts/personal/fetch_tools.py
       - name: Compile and verify real patch registration and DEX guards
-        run: python scripts/personal/verify_source.py --gradle --cli tools/morphe-desktop-1.18.1-all.jar
+        run: |
+          bash gradlew -p custom/public-build --no-daemon clean build
+          python scripts/personal/verify_source.py --bundle custom/public-build/build/libs/patches-personal.mpp --cli tools/morphe-desktop-1.18.1-all.jar
       - name: Save patch bundle and source verification evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: personal-source-${{ github.sha }}
           path: |
-            patches/build/libs/*.mpp
+            custom/public-build/build/libs/*.mpp
             build/personal/*.json
             build/personal/reports/**
           if-no-files-found: error
