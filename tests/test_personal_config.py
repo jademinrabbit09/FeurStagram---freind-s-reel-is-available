@@ -26,12 +26,17 @@ public class ActivityThread {
 }""",
             'SharedPreferences.java': """package android.content;
 public class SharedPreferences {
-    private final java.util.Map<String,Object> values = new java.util.HashMap<>();
+    public static class Editor extends SharedPreferences {
+        Editor(java.util.Map<String,Object> existing) { values = existing; }
+    }
+    protected java.util.Map<String,Object> values = new java.util.HashMap<>();
+    public boolean contains(String key) { return values.containsKey(key); }
+    public java.util.Map<String,Object> getAll() { return new java.util.HashMap<>(values); }
     public boolean getBoolean(String k, boolean d) { return (boolean) values.getOrDefault(k,d); }
     public long getLong(String k, long d) { return (long) values.getOrDefault(k,d); }
     public int getInt(String k, int d) { return (int) values.getOrDefault(k,d); }
     public String getString(String k, String d) { return (String) values.getOrDefault(k,d); }
-    public SharedPreferences edit() { return this; }
+    public Editor edit() { return new Editor(values); }
     public SharedPreferences putBoolean(String k, boolean v) { values.put(k,v); return this; }
     public SharedPreferences putLong(String k, long v) { values.put(k,v); return this; }
     public SharedPreferences putInt(String k, int v) { values.put(k,v); return this; }
@@ -48,6 +53,15 @@ public class CheckDefaults {
         if (!value) throw new AssertionError(message);
     }
     public static void main(String[] args) {
+        if (args.length > 0) {
+            android.content.SharedPreferences prefs = android.content.Context.prefs;
+            prefs.edit().putBoolean("auto_update", false).apply();
+            boolean explicit = args[0].equals("explicit");
+            if (explicit) prefs.edit().putBoolean("block_reels", false).apply();
+            check(Config.isReelsBlocked() == !explicit, "Changed existing Reel setting");
+            check(!Config.isAutoUpdateEnabled(), "Changed existing update preference");
+            return;
+        }
         check(!Config.isNotesBlocked(), "Notes settings default");
         check(!Config.getBlocked("block_notes", true), "Legacy UI hides default-visible Notes");
         check(!Config.isStoriesBlocked() && !Config.isNotificationsButtonBlocked(), "Stories/notifications default");
@@ -94,6 +108,7 @@ public class CheckDefaults {
                 (out/name).write_text(text, encoding='utf-8')
             subprocess.run([java('javac'), '-encoding', 'UTF-8', '-d', out, CONFIG,
                             *out.glob('*.java')], check=True)
-            result = subprocess.run([java('java'), '-cp', out, 'com.feurstagram.extension.CheckDefaults'],
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
+            for scenario in ([], ['legacy'], ['explicit']):
+                result = subprocess.run([java('java'), '-cp', out, 'com.feurstagram.extension.CheckDefaults', *scenario],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)

@@ -58,11 +58,8 @@ public final class Config {
     private static volatile boolean sDefaultsSettled;
 
     /**
-     * New installations start with Reels content allowed and the Reels icon hidden
-     * from the bottom bar ({@code block_reels} and {@code nav_show_reels} both default
-     * to false). Installations from before kept {@code block_reels} implicit at
-     * true, so it is written out for them once and their Reels stay blocked. An empty
-     * preference file is a new installation; the marker key keeps this a one-off.
+     * Personal installs keep the Reels feed blocked by default. Preserve upstream's
+     * migration marker and all explicit choices when upgrading older installations.
      */
     private static synchronized void settleDefaults(SharedPreferences prefs) {
         if (sDefaultsSettled) return;
@@ -100,7 +97,7 @@ public final class Config {
         String[][] defaults = {
                 {"block_feed", "true"},
                 {"block_explore", "true"},
-                {"block_reels", "false"},
+                {"block_reels", "true"},
                 {"block_friends_lane", "true"},
                 {"block_stories", "false"},
                 {"block_instants", "true"},
