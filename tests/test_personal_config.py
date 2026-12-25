@@ -49,6 +49,12 @@ public class SharedPreferences {
 class Timer { static boolean unlocks(String key) { return false; } }""",
             'CheckDefaults.java': """package com.feurstagram.extension;
 public class CheckDefaults {
+    enum Step {
+        CONTACT_INVITE, CONTACT_INVITE_NO_SKIP_BUTTON, CONTACT_INVITE_REDESIGN_C,
+        CONTACT_INVITE_UPDATED_TEXT_NO_ILLUSTRATION, PARTIAL_CONTACT_IMPORT,
+        QUICK_PERMISSIONS, SAC_QUICK_PERMISSIONS, PUSH_OPT_IN, ACCOUNT_PRIVACY,
+        DISCOVER_PEOPLE, CONTACT_INVITE_SETTINGS, UNKNOWN
+    }
     private static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -89,7 +95,26 @@ public class CheckDefaults {
         }
         Config.setBlocked("hide_toasts", false);
         check(Config.hidePermissionScreen(ls, ci), "Independent of toast preference");
+        java.util.List<Object> steps = new java.util.ArrayList<>();
+        for (int launch = 0; launch < 3; launch++) {
+            check(!Config.contactNuxEligible(true) && !Config.contactNuxEligible(false), "Contact eligibility");
+            steps.clear();
+            for (Step step : Step.values()) Config.addAutomaticStep(steps, step, step);
+            check(steps.equals(java.util.Arrays.asList(Step.PUSH_OPT_IN, Step.ACCOUNT_PRIVACY,
+                    Step.DISCOVER_PEOPLE, Step.CONTACT_INVITE_SETTINGS, Step.UNKNOWN)), "Wrong automatic steps: " + steps);
+            steps.clear();
+            check(!Config.addAutomaticStep(steps, "invite", Step.CONTACT_INVITE) && steps.isEmpty(),
+                    "Contact-only response should use the empty list path");
+        }
+        android.content.Context.granted = "android.permission.READ_CONTACTS";
+        check(Config.addAutomaticStep(steps, "other permissions", Step.QUICK_PERMISSIONS), "No contact request needed");
+        check(!Config.addAutomaticStep(steps, "sync", Step.CONTACT_INVITE), "Sync reminders after permission grant");
+        android.content.Context.granted = null;
         Config.setBlocked("hide_permission_reminders", false);
+        check(Config.contactNuxEligible(true) && !Config.contactNuxEligible(false), "Restore original eligibility");
+        steps.clear();
+        for (Step step : Step.values()) check(Config.addAutomaticStep(steps, step, step), "Opt-out dropped a step");
+        check(steps.equals(java.util.Arrays.asList(Step.values())), "Original order and count");
         check(!Config.skipLocationPrimer(), "Location opt-out");
         check(!Config.hidePermissionReminders() && !Config.hidePermissionScreen(ls, ci), "Manual opt-out");
         Config.setBlocked("block_notes", true);

@@ -66,6 +66,8 @@ APK에는 `feur.personal.repository`, `feur.personal.patchVersion`, `feur.person
 | `ads_block` | 기존 광고 차단이 유지된다. |
 | `permission_reminders` | 위치·연락처를 거부한 채 앱 재시작, DM과 스토리 왕복, 백그라운드 복귀를 반복해도 자동 권유창이 다시 뜨지 않는다. 직접 요청한 권한과 Android의 허용·거부 선택은 정상 동작한다. |
 
-`Display and popups → Hide permission reminders`는 기본으로 켜져 있습니다. `PermissionRemindersPatch.kt`는 화면 복귀 시 연락처 팝업을 예약하는 메서드, 위치 사용 사전 안내, Bloks 화면 열기를 검사합니다. `Config.java`는 두 NDX 화면 ID만 일치시키고 위치 권한이 없을 때 사전 안내를 건너뜁니다. Android가 직접 표시하는 권한 창과 설치 확인은 유지합니다. `tests/InspectPersonalDex.java`가 서명된 APK의 세 분기를 검증합니다.
+`Display and popups → Hide permission reminders`는 기본으로 켜져 있습니다. `PermissionRemindersPatch.kt`와 `Config.java`는 복귀 시 예약하는 연락처 팝업, 위치 사전 안내, 두 NDX 화면과 별도로 자동 안내 요청의 `ci_nux_eligible`을 끕니다. 서버가 연락처 초대를 다시 보내도 자동 안내 목록에서 제외합니다. 연락처 접근이 거부된 경우 연락처가 포함된 일괄 권한 안내도 제외합니다. 알림 전용 요청, 계정 보호 안내, 직접 선택한 친구 찾기와 Android의 권한 설정은 유지합니다.
+
+`tests/InspectPersonalDex.java`는 최종 APK에서 연락처 요청과 응답이 모두 연결되며 푸시 필드와 빈 목록 처리가 보존되는지 검사합니다. `tests/test_personal_config.py`에서 반복 요청, 빈 응답, 혼합 목록의 순서, 끄기 설정을 확인합니다. 기기에서는 연락처 거부 상태로 여러 차례 앱을 다시 열고 검색과 DM을 오가며 확인합니다. 간헐적인 재발 여부는 실제 사용 중에 별도로 확인합니다.
 
 현재 설치된 450 APK는 기존 안정 기준으로 보존합니다. 이 소스 변경으로 새 updater와 identity 패치가 실제 기기에서 검증됐다고 간주하지 않습니다. 후보 APK의 정확한 SHA256과 source SHA에 연결된 검증 기록이 생긴 뒤에만 새 릴리스를 공개합니다. 절차는 [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md), 업스트림 대응은 [`UPSTREAM_UPDATE.md`](UPSTREAM_UPDATE.md)를 따릅니다.

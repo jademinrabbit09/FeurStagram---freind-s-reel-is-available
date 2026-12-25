@@ -1373,7 +1373,7 @@ public final class Settings {
         }
         if (key.equals("limit_following_feed")) return "Show only accounts you follow (needs the feed unblocked).";
         if (key.equals("hide_toasts")) return "Hide Instagram toast messages, including “couldn’t refresh feed”.";
-        if (key.equals("hide_permission_reminders")) return "Hide automatic contacts and location reminders. Android permissions stay unchanged.";
+        if (key.equals("hide_permission_reminders")) return "Hide automatic contact sync, bundled contact permission and location reminders. Android permissions stay unchanged.";
         if (key.equals("force_sdr")) return "Keep blacks deep by stopping Instagram forcing HDR on the UI.";
         if (key.equals("grayscale")) {
             return "Show Instagram without colour: interface, photos and videos. Only on screen; what you save or share keeps its colours.";

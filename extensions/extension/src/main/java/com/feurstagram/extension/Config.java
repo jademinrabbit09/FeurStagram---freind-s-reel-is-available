@@ -294,6 +294,39 @@ public final class Config {
         return (isPermissionReminder(query) || isPermissionReminder(screen)) && hidePermissionReminders();
     }
 
+    /** The automatic query asks if another contacts invitation is appropriate. */
+    public static Boolean contactNuxEligible(boolean original) {
+        return original && !hidePermissionReminders();
+    }
+
+    /** Only the automatic onboarding response calls this, never a manual friend search. */
+    public static boolean addAutomaticStep(java.util.Collection<Object> steps, Object step, Enum<?> kind) {
+        if (kind != null && hidePermissionReminders()) {
+            switch (kind.name()) {
+                case "CONTACT_INVITE":
+                case "CONTACT_INVITE_NO_SKIP_BUTTON":
+                case "CONTACT_INVITE_UPDATED_TEXT_NO_ILLUSTRATION":
+                case "CONTACT_INVITE_UPDATED_TEXT_AND_ILLUSTRATION":
+                case "CONTACT_INVITE_REDESIGN_B":
+                case "CONTACT_INVITE_REDESIGN_C":
+                case "PARTIAL_CONTACT_IMPORT":
+                    return false;
+                case "QUICK_PERMISSIONS":
+                case "SAC_QUICK_PERMISSIONS":
+                    // These bundled reminders include contacts. Push-only requests are separate.
+                    try {
+                        Context context = getAppContext();
+                        if (context != null && context.checkSelfPermission("android.permission.READ_CONTACTS") != 0)
+                            return false;
+                    } catch (RuntimeException unavailable) {
+                        // Keep unrelated requests when we cannot establish permission state.
+                    }
+                    break;
+            }
+        }
+        return steps.add(step);
+    }
+
     /** Skip only the Instagram primer. The original OS request and listener remain intact. */
     public static boolean skipLocationPrimer() {
         try {
