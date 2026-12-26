@@ -4,6 +4,9 @@ import com.android.tools.smali.dexlib2.iface.*;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction;
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction;
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction;
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
 import com.android.tools.smali.dexlib2.iface.reference.*;
 import java.nio.ByteBuffer;
 import java.nio.file.*;
@@ -16,6 +19,45 @@ public class InspectPersonalDex {
     static final String BLOCK="Lcom/feurstagram/extension/Block;";
     static final String PERSONAL="Lcom/feurstagram/extension/personal/PersonalUpdateChecker;";
     static final String EXTENSION="Lcom/feurstagram/extension/";
+    static final String ELIGIBLE=CONFIG+"->contactNuxEligible(Z)Ljava/lang/Boolean;";
+    static final String ADD_STEP=CONFIG+"->addAutomaticStep(Ljava/util/Collection;Ljava/lang/Object;Ljava/lang/Enum;)Z";
+    static String ref(Instruction i) {
+        return i instanceof ReferenceInstruction r ? r.getReference().toString() : "";
+    }
+    static void verifyOnboarding(Method request, Method response) {
+        var body=request.getImplementation();
+        var code=new ArrayList<Instruction>();
+        body.getInstructions().forEach(code::add);
+        int key=-1, push=-1;
+        for (int i=0;i<code.size();i++) {
+            if(ref(code.get(i)).equals("ci_nux_eligible"))key=i;
+            if(ref(code.get(i)).equals("push_permission_requested"))push=i;
+        }
+        require(key>=2 && push>=2 && ref(code.get(key-2)).equals(ELIGIBLE)
+                && code.get(key-2) instanceof FiveRegisterInstruction call && call.getRegisterCount()==1
+                && call.getRegisterC()==body.getRegisterCount()-1
+                && ref(code.get(push-2)).equals("Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;")
+                && code.get(push-2) instanceof FiveRegisterInstruction other && other.getRegisterC()==body.getRegisterCount()-2
+                && code.get(key+1) instanceof FiveRegisterInstruction write
+                && write.getRegisterD()==((OneRegisterInstruction)code.get(key-1)).getRegisterA()
+                && write.getRegisterE()==((OneRegisterInstruction)code.get(key)).getRegisterA(),
+                "Contact eligibility must only change the contacts field");
+        require(refs(request).stream().anyMatch(s -> s.startsWith(response.getDefiningClass()+"-><init>(")),
+                "Missing onboarding callback link");
+        code.clear();
+        response.getImplementation().getInstructions().forEach(code::add);
+        for(int i=1;i<code.size();i++) if(ref(code.get(i)).equals(ADD_STEP)) {
+            var field=code.get(i-1);
+            require(field.getOpcode().name().equals("IPUT_OBJECT") && field instanceof TwoRegisterInstruction store
+                    && code.get(i).getOpcode().name().equals("INVOKE_STATIC")
+                    && code.get(i) instanceof FiveRegisterInstruction add && add.getRegisterCount()==3
+                    && add.getRegisterD()==store.getRegisterB() && add.getRegisterE()==store.getRegisterA()
+                    && code.subList(i+1,Math.min(i+6,code.size())).stream().anyMatch(insn ->
+                        ref(insn).equals("Ljava/util/List;->isEmpty()Z") &&
+                        insn instanceof FiveRegisterInstruction check && check.getRegisterC()==add.getRegisterC()),
+                    "Contact response filter lost the original empty-list branch");
+        }
+    }
     static final String RESPONSE=EXTENSION+"ResponseFilter;";
     static void require(boolean ok,String message){if(!ok)throw new IllegalStateException(message);}
     static List<String> refs(Method m){
@@ -61,9 +103,11 @@ public class InspectPersonalDex {
     public static void main(String[] args)throws Exception{
         List<Method> pagers=new ArrayList<>(),refreshes=new ArrayList<>();
         List<Method> contacts=new ArrayList<>(),primers=new ArrayList<>(),screens=new ArrayList<>();
+        List<Method> requests=new ArrayList<>(),responses=new ArrayList<>();
+        int requestHooks=0, responseHooks=0;
         Set<String> resumeCalls=new HashSet<>(),ids=new HashSet<>();
         int reminderHooks=0;
-        boolean schedule=false, notify=false, tap=false, job=false, route=false;
+        boolean schedule=false, notify=false, tap=false, job=false, route=false, testRoute=false;
         Method automatic=null;
         Set<String> staticExtensionCalls=new HashSet<>(), extensionMethodDefinitions=new HashSet<>();
         int network=0,filters=0,personalCalls=0;
@@ -88,12 +132,19 @@ public class InspectPersonalDex {
                         }
                         if (type.getType().equals(PERSONAL)) {
                             route |= references.stream().anyMatch(s -> s.startsWith(EXTENSION+"personal/UpdateJob;->notifyOnce("));
+                            testRoute |= references.stream().anyMatch(s -> s.startsWith(EXTENSION+"personal/UpdateJob;->notifyTest("));
                         }
                         if(type.getType().equals(CONFIG)) {
                             for(String s:references) if(s.equals("com.bloks.www.bloks.ig.ndx.ci.entry.screen")
                                     || s.equals("com.bloks.www.bloks.ig.ndx.ls.entry.screen")) ids.add(s);
                         } else if (!type.getType().startsWith(EXTENSION)) {
                             if(method.getName().equals("onResume")) resumeCalls.addAll(references);
+                            if(references.contains("GetOnboardingNuxEligibility") && references.contains("ci_nux_eligible"))
+                                requests.add(method);
+                            if(references.contains("messages-only-push-only") && references.contains("renux")
+                                    && references.contains("onboarding") && references.contains("push-only")) responses.add(method);
+                            requestHooks+=Collections.frequency(references,ELIGIBLE);
+                            responseHooks+=Collections.frequency(references,ADD_STEP);
                             if(references.contains("ci_modal_impression") &&
                                     method.getParameterTypes().equals(List.of("Ljava/lang/Integer;","Z","Z","Z"))) contacts.add(method);
                             if(type.getType().equals("Lcom/instagram/location/impl/LocationPluginImpl;")
@@ -153,6 +204,10 @@ public class InspectPersonalDex {
                 }
             }
         }
+        require(requests.size()==1 && responses.size()==1 && requestHooks==1 && responseHooks==1 &&
+                refs(requests.get(0)).contains(ELIGIBLE) && refs(responses.get(0)).contains(ADD_STEP),
+                "Automatic contact invitation gates missing or ambiguous");
+        verifyOnboarding(requests.get(0),responses.get(0));
         require(reminderHooks==1 && contacts.size()==1 && resumeCalls.contains(automatic.toString())
                 && refs(automatic).contains(contacts.get(0).toString()),"Scheduled contacts reminder guard missing or ambiguous");
         require(primers.size()==1 && screens.size()==1 && ids.size()==2,"Location or NDX reminder targets changed");
@@ -165,10 +220,10 @@ public class InspectPersonalDex {
         require(!(modernRequest || responseFilter) || (headersHook && bodyHook && uriBridge && statusBridge),
                 "Inherited response filter lost its dispatcher, request URI or HTTP status bridge");
         require(policy && personalCalls>=3,"Personal updater runtime missing or not wired");
-        require(schedule && notify && job && tap && route,"Update notification job, delivery or tap handler is missing");
+        require(schedule && notify && job && tap && route && testRoute,"Update notification job, delivery or tap handler is missing");
         staticExtensionCalls.removeAll(extensionMethodDefinitions);
         require(staticExtensionCalls.isEmpty(),"App hook targets missing after overlay: "+staticExtensionCalls);
         if(args.length>1)Files.writeString(Path.of(args[1]),"reelsPager=true\nreelsRefresh=true\nresponseFiltering=true\npermissionReminders=true\nupstreamNetwork="+network+"\nupstreamFilter="+filters+"\npersonalUpdater=true\npersonalCalls="+personalCalls+"\n");
-        System.out.println("PASS: permission reminders, Clips guards, inherited filters and personal updater in final APK DEX");
+        System.out.println("PASS: contact eligibility, invitation filtering, permission reminders, Clips guards, inherited filters and personal updater in final APK DEX");
     }
 }

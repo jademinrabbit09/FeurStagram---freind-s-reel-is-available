@@ -78,6 +78,21 @@ class PromotionPolicyTest(unittest.TestCase):
         release['assets'].append(asset)
         with self.assertRaises(policy.PolicyError): promotion.asset_record(release,CONFIG,CONFIG['apk_asset'])
 
+    def test_draft_lookup_checks_all_pages_and_keeps_public_urls_canonical(self):
+        m=manifest()
+        draft=dict(id=7,tag_name=m['tag'],draft=True,prerelease=False,target_commitish=m['sourceCommit'],
+                   html_url=f"https://github.com/{CONFIG['repository']}/releases/tag/untagged-0123456789abcdefabcd")
+        class Pages:
+            def request(self,route):
+                prefix=f"/repos/{CONFIG['repository']}/releases?per_page=100&page="
+                return {prefix+'1':[dict(tag_name='other')]*100,prefix+'2':[draft]}[route]
+        self.assertEqual(promotion.find_release(Pages(),CONFIG,m['tag']),draft)
+        promotion.validate_release_record(draft,CONFIG,m['tag'],draft=True)
+        with self.assertRaises(policy.PolicyError):
+            promotion.find_release(FakeAPI([draft,draft]),CONFIG,m['tag'])
+        with self.assertRaises(policy.PolicyError):
+            promotion.validate_release_record(dict(draft,draft=False),CONFIG,m['tag'],draft=False)
+
     def test_published_floor_reads_validated_personal_manifest(self):
         m=manifest(); m['customPatchVersion']='1.5.0'; m['apk']['versionName']='451.0.0.20.80-personal.1.5.0'
         releases=[{'id':1,'tag_name':m['tag'],'draft':False,'prerelease':False,

@@ -46,7 +46,33 @@ public final class Config {
 
     private static SharedPreferences prefs() {
         Context context = getAppContext();
-        return context == null ? null : context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (context == null) return null;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!sDefaultsSettled) settleDefaults(prefs);
+        return prefs;
+    }
+
+    /** Marks a preference file whose defaults have been settled (see settleDefaults). */
+    private static final String DEFAULTS_KEY = "defaults_version";
+
+    private static volatile boolean sDefaultsSettled;
+
+    /**
+     * Personal installs keep the Reels feed blocked by default. Preserve upstream's
+     * migration marker and all explicit choices when upgrading older installations.
+     */
+    private static synchronized void settleDefaults(SharedPreferences prefs) {
+        if (sDefaultsSettled) return;
+        sDefaultsSettled = true;
+        try {
+            if (prefs.contains(DEFAULTS_KEY)) return;
+            SharedPreferences.Editor edit = prefs.edit();
+            if (!prefs.getAll().isEmpty() && !prefs.contains("block_reels")) {
+                edit.putBoolean("block_reels", true);
+            }
+            edit.putInt(DEFAULTS_KEY, 2).apply();
+        } catch (Throwable ignored) {
+        }
     }
 
     public static boolean getBlocked(String key, boolean defaultValue) {
@@ -268,6 +294,39 @@ public final class Config {
         return (isPermissionReminder(query) || isPermissionReminder(screen)) && hidePermissionReminders();
     }
 
+    /** The automatic query asks if another contacts invitation is appropriate. */
+    public static Boolean contactNuxEligible(boolean original) {
+        return original && !hidePermissionReminders();
+    }
+
+    /** Only the automatic onboarding response calls this, never a manual friend search. */
+    public static boolean addAutomaticStep(java.util.Collection<Object> steps, Object step, Enum<?> kind) {
+        if (kind != null && hidePermissionReminders()) {
+            switch (kind.name()) {
+                case "CONTACT_INVITE":
+                case "CONTACT_INVITE_NO_SKIP_BUTTON":
+                case "CONTACT_INVITE_UPDATED_TEXT_NO_ILLUSTRATION":
+                case "CONTACT_INVITE_UPDATED_TEXT_AND_ILLUSTRATION":
+                case "CONTACT_INVITE_REDESIGN_B":
+                case "CONTACT_INVITE_REDESIGN_C":
+                case "PARTIAL_CONTACT_IMPORT":
+                    return false;
+                case "QUICK_PERMISSIONS":
+                case "SAC_QUICK_PERMISSIONS":
+                    // These bundled reminders include contacts. Push-only requests are separate.
+                    try {
+                        Context context = getAppContext();
+                        if (context != null && context.checkSelfPermission("android.permission.READ_CONTACTS") != 0)
+                            return false;
+                    } catch (RuntimeException unavailable) {
+                        // Keep unrelated requests when we cannot establish permission state.
+                    }
+                    break;
+            }
+        }
+        return steps.add(step);
+    }
+
     /** Skip only the Instagram primer. The original OS request and listener remain intact. */
     public static boolean skipLocationPrimer() {
         try {
@@ -296,6 +355,8 @@ public final class Config {
      */
     public static boolean isHomeTabShown() {
         if (isQuoicouviewEnabled()) return false; // Messages, always shown, takes over
+        // A running unlock session that opens the feed brings its icon back.
+        if (Timer.unlocks("block_feed")) return true;
         if (getBlocked("nav_show_home", true)) return true;
         for (String key : NAV_KEYS) {
             if (!"nav_show_home".equals(key) && getBlocked(key, navDefault(key))) return false;
@@ -351,7 +412,6 @@ public final class Config {
         // A running unlock session also brings back the icon of what it opens.
         if ("nav_show_reels".equals(navKey) && Timer.unlocks("block_reels")) return true;
         if ("nav_show_search".equals(navKey) && Timer.unlocks("block_explore")) return true;
-        if ("nav_show_home".equals(navKey) && Timer.unlocks("block_feed") && !isQuoicouviewEnabled()) return true;
         if ("nav_show_home".equals(navKey)) return isHomeTabShown();
         if ("nav_show_direct".equals(navKey) && isQuoicouviewEnabled()) return true;
         return getBlocked(navKey, navDefault(navKey));
@@ -493,43 +553,47 @@ public final class Config {
         else prefs.edit().putString("latest_known_release", tag).apply();
     }
 
-    /** Local day (yyyyddd) the "Update available" page was last shown, or 0. */
-    public static int getUpdatePromptDay() {
-        SharedPreferences prefs = prefs();
-        return prefs == null ? 0 : prefs.getInt("update_prompt_day", 0);
+    /**
+     * Tag of the release whose "Update available" page was closed without updating,
+     * or null. From then on that release is announced by a smaller reminder card.
+     */
+    public static String getDismissedUpdate() {
+        return getString("update_dismissed_tag", null);
     }
 
-    public static void setUpdatePromptDay(int day) {
+    public static void setDismissedUpdate(String tag) {
+        putString("update_dismissed_tag", tag);
+    }
+
+    /** Launches since the dismissed release was last announced. */
+    public static int getLaunchesSinceUpdateReminder() {
+        SharedPreferences prefs = prefs();
+        try {
+            return prefs == null ? 0 : prefs.getInt("update_reminder_launches", 0);
+        } catch (ClassCastException e) {
+            return 0;
+        }
+    }
+
+    public static void setLaunchesSinceUpdateReminder(int launches) {
         SharedPreferences prefs = prefs();
         if (prefs == null) return;
-        prefs.edit().putInt("update_prompt_day", day).apply();
+        prefs.edit().putInt("update_reminder_launches", launches).apply();
     }
 
     /**
-     * The package {@code lastUpdateTime} the "follow the official account" card was
-     * last shown for, or 0 if never. Kept so a fresh install that dies before the
-     * card was dismissed does not ask twice for the same install.
+     * Whether the page announcing the new official account has been closed with one
+     * of its buttons. Until then it comes back on every launch.
      */
-    public static long getFollowPromptShownFor() {
-        SharedPreferences prefs = prefs();
-        return prefs == null ? 0L : prefs.getLong("follow_prompt_update_time", 0L);
+    public static boolean isNewAccountPageDone() {
+        return getBlocked("new_account_page_done", false);
     }
 
-    public static void setFollowPromptShownFor(long updateTime) {
+    public static void setNewAccountPageDone() {
         SharedPreferences prefs = prefs();
-        if (prefs == null) return;
-        prefs.edit().putLong("follow_prompt_update_time", updateTime).apply();
-    }
-
-    /** A follow-button click is an installation-wide choice, independent of updates. */
-    public static boolean hasFollowedOfficialAccount() {
-        return getBlocked("official_account_follow_clicked", false);
-    }
-
-    public static void rememberOfficialAccountFollow() {
-        SharedPreferences prefs = prefs();
-        // Persist before opening the deep link, which may immediately stop this activity.
-        if (prefs != null) prefs.edit().putBoolean("official_account_follow_clicked", true).commit();
+        // Committed before the follow button opens the deep link, which may
+        // immediately stop this activity.
+        if (prefs != null) prefs.edit().putBoolean("new_account_page_done", true).commit();
     }
 
     public static void setNeedsRestart() { sNeedsRestart = true; }

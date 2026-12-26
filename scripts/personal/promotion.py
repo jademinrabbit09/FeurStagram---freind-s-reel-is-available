@@ -81,17 +81,47 @@ def require_environment(api,c):
     require(response.get('can_admins_bypass') is False,'Disable administrator bypass for personal-release')
 
 
+def releases(api,c):
+    # GitHub's by-tag endpoint can return 404 for an existing unpublished draft.
+    for page in range(1,101):
+        items=api.request(f"/repos/{c['repository']}/releases?per_page=100&page={page}")
+        require(isinstance(items,list),'Malformed personal releases API response')
+        yield from items
+        if len(items)<100:
+            return
+    raise ValueError('Too many releases; review the release ledger before publishing')
+
+
+def find_release(api,c,tag):
+    matches=[r for r in releases(api,c) if r['tag_name']==tag]
+    require(len(matches)<=1,'Ambiguous release tag')
+    return matches[0] if matches else None
+
+
+def release_path(release,c):
+    """Keep the pinned git tag separate from GitHub's temporary draft URL."""
+    require(type(release.get('id')) is int and release['id']>0,'Malformed release ID')
+    prefix=f"https://github.com/{c['repository']}/releases/tag/"
+    url=release.get('html_url')
+    require(isinstance(url,str) and url.startswith(prefix),'Release is outside the personal repository')
+    path=url[len(prefix):]
+    if path!=release['tag_name']:
+        require(release.get('draft') is True and re.fullmatch(r'untagged-[0-9a-f]{20}',path),
+                'Unexpected release path')
+    return path
+
+
 def validate_release_record(release,c,tag,draft):
     require(isinstance(tag,str) and PERSONAL_TAG.fullmatch(tag),'Unsupported personal release tag')
-    require(type(release.get('id')) is int and release['id']>0,'Malformed release ID')
+    require(isinstance(release,dict),'Missing personal release')
     require(release.get('tag_name')==tag and release.get('draft') is draft
             and release.get('prerelease') is False,'Wrong release tag/channel/state')
-    require(release.get('html_url')==f"https://github.com/{c['repository']}/releases/tag/{tag}",
-            'Release is outside the personal repository')
+    release_path(release,c)
 
 
 def asset_record(release,c,name):
-    require(name in ASSET_NAMES,'Unsupported release asset')
+    require(name in ASSET_NAMES or (name=='inspection.zip' and release.get('draft') is True
+            and re.fullmatch(r'ci-unsigned-[0-9a-f]{40}',release['tag_name'])), 'Unsupported release asset')
     matches=[a for a in release.get('assets',[]) if a.get('name')==name]
     require(len(matches)==1,f'Missing/ambiguous release asset: {name}')
     asset=matches[0]; ident=asset.get('id')
@@ -100,7 +130,7 @@ def asset_record(release,c,name):
     require(asset.get('url')==f"https://api.github.com/repos/{c['repository']}/releases/assets/{ident}",
             'Asset API points outside the personal repository')
     validate_asset_url(asset.get('browser_download_url'),
-                       {'repository':c['repository'],'tag':release['tag_name']},name)
+                       {'repository':c['repository'],'tag':release_path(release,c)},name)
     return asset
 
 
@@ -111,7 +141,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def download_asset(api,c,release,name,destination):
     """Handle GitHub's 200/302 asset API without forwarding tokens to storage."""
     asset=asset_record(release,c,name)
-    limit=1024*1024*1024 if name.endswith(('.apk','.mpp')) else 8*1024*1024
+    limit=1024*1024*1024 if name.endswith(('.apk','.mpp','.zip')) else 8*1024*1024
     require(asset['size']<=limit,'Asset exceeds allowed size')
     destination=Path(destination); destination.parent.mkdir(parents=True,exist_ok=True)
     url=asset['url']; opener=urllib.request.build_opener(NoRedirect)
@@ -155,20 +185,16 @@ def release_manifest(api,c,release):
 
 def published_floor(api,c):
     floor=c['installed_version_code_floor']
-    for page in range(1,101):
-        releases=api.request(f"/repos/{c['repository']}/releases?per_page=100&page={page}")
-        require(isinstance(releases,list),'Malformed personal releases API response')
-        for release in releases:
-            if release.get('draft') or release.get('prerelease') or not str(release.get('tag_name','')).startswith('personal-'):
-                continue
-            validate_release_record(release,c,release['tag_name'],draft=False)
-            m=release_manifest(api,c,release)
-            history=dict(c,patch_version=m.get('customPatchVersion'))
-            validate_manifest(m,history)
-            require(m['tag']==release['tag_name'],'Published manifest tag mismatch')
-            floor=max(floor,m['apk']['versionCode'])
-        if len(releases)<100: return floor
-    raise ValueError('Too many releases; review the release ledger before publishing')
+    for release in releases(api,c):
+        if release.get('draft') or release.get('prerelease') or not str(release.get('tag_name','')).startswith('personal-'):
+            continue
+        validate_release_record(release,c,release['tag_name'],draft=False)
+        m=release_manifest(api,c,release)
+        history=dict(c,patch_version=m.get('customPatchVersion'))
+        validate_manifest(m,history)
+        require(m['tag']==release['tag_name'],'Published manifest tag mismatch')
+        floor=max(floor,m['apk']['versionCode'])
+    return floor
 
 
 def inspect_dex(apk,cli,out,java_home=None):
@@ -198,7 +224,8 @@ def reverify_candidate(folder,c,cli,sdk=None,java_home=None,released=False):
 
 def upload_asset(api,c,release,file):
     file=Path(file); name=file.name
-    require(name in ASSET_NAMES,'Unsupported upload asset')
+    require(name in ASSET_NAMES or (name=='inspection.zip' and release.get('draft') is True
+            and re.fullmatch(r'ci-unsigned-[0-9a-f]{40}',release['tag_name'])), 'Unsupported upload asset')
     upload=f"https://uploads.github.com/repos/{c['repository']}/releases/{release['id']}/assets"
     require(release.get('upload_url')==upload+'{?name,label}','Unexpected GitHub upload host/repository')
     require(api.token,'Authenticated own-repository token required for draft assets')

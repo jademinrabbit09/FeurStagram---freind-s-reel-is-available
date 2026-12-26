@@ -97,7 +97,21 @@ public final class PersonalUpdateChecker {
             boolean newer = offer != null && UpdatePolicy.isNewer(offer.candidate, current);
             setUpdatePending(newer);
             if (newer) UpdateJob.notifyOnce(app, offer.candidate, (long) current.get("versionCode"));
-            else UpdateJob.clear(app);
+            else {
+                String hints = readJson("https://api.github.com/repos/" + UpdatePolicy.REPOSITORY
+                        + "/git/matching-refs/tags/phone-ready-", JSON_LIMIT, false, true);
+                JSONArray refs = hints == null ? new JSONArray() : new JSONArray(hints);
+                long code = -1;
+                for (int i = 0; i < refs.length(); i++) {
+                    JSONObject item = refs.getJSONObject(i);
+                    if ("commit".equals(item.getJSONObject("object").optString("type")))
+                        code = Math.max(code, UpdatePolicy.phoneCode(item.optString("ref")));
+                }
+                if (!active.get() || !Config.isAutoUpdateEnabled()) return;
+                long installedCode = (long) current.get("versionCode");
+                if (code > installedCode) UpdateJob.notifyTest(app, code, installedCode);
+                else UpdateJob.clear(app);
+            }
         } catch (Exception ignored) {
             // No official fallback, no permission prompts. Retry at the next scheduled check.
         } finally { CHECKING.set(false); }

@@ -242,6 +242,15 @@ def _build(args, api, *, inspection_bundle):
         require(sha256(apk) == args.input_sha256 and sha256(bundle) == inventory['mppSha256'],
                 'Input or patch bundle changed during verification')
         require(git_head() == source and not source_dirty(), 'Cloud checkout changed')
+        if getattr(args, 'stage_dir', None) is not None:
+            stage = args.stage_dir
+            stage.mkdir(parents=True, exist_ok=False)
+            for name in ('aligned.apk', 'patch-report.json', 'patch-inventory.json', 'personal-patches.mpp'):
+                shutil.copyfile(out/name, stage/name)
+            receipt = dict(source=source, version=args.version_code, input=meta, tag=state['tag'],
+                           asset={key: official[key] for key in ('name','size','digest','browser_download_url')},
+                           hash=sha256(aligned))
+            (stage/'inspection.json').write_text(json.dumps(receipt), encoding='utf-8')
         print('PASS: unsigned APK inspection only. Signing and phone verification are still required.')
         return None
     run(signing_command(tools, cli, keystore, args.key_alias, aligned, final, args.java_home), env=env)
@@ -255,6 +264,10 @@ def _build(args, api, *, inspection_bundle):
     require(sha256(apk) == args.input_sha256 and sha256(bundle) == inventory['mppSha256'], 'Input or compiled bundle changed during patching')
     require(git_head() == source and not source_dirty(), 'Source changed during candidate preparation')
     policy.validate_candidate_manifest(manifest, c, floor)
+    return save_candidate(out, manifest, c, args, inventory, defaults, official, meta, source)
+
+
+def save_candidate(out, manifest, c, args, inventory, defaults, official, meta, source):
     artifacts = {name: sha256(out / name) for name in ('patch-report.json', 'patch-inventory.json', 'dex-report.json', 'personal-patches.mpp')}
     evidence = {'schema': 1, 'sourceCommit': source, 'upstream': manifest['upstream'], 'mode': args.mode,
                 'input': {'package': meta['package'], 'versionName': meta['versionName'],

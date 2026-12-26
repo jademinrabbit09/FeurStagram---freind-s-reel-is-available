@@ -12,6 +12,7 @@ import java.util.Set;
 public final class UpdatePolicy {
     // Pinned from custom/config.json. Source/build gates must keep these in sync.
     public static final String REPOSITORY = "jademinrabbit09/FeurStagram---freind-s-reel-is-available";
+    public static final String PHONE_TEST_PAGE = "https://github.com/" + REPOSITORY + "/releases";
     public static final String UPSTREAM_REPOSITORY = "jean-voila/FeurStagram";
     public static final String PACKAGE_NAME = "com.instagram.android.feurstagram";
     public static final String SIGNER_SHA256 = "301f3f08b064fc151841e701bfc49c5b2855cefe69b71143c0b8e1d6fc269e54";
@@ -27,6 +28,16 @@ public final class UpdatePolicy {
             "stories-notes-account-access", "upstream-ad-block")));
 
     private UpdatePolicy() {}
+
+    /** A ready tag can only announce a private phone test. It never authorizes installation. */
+    public static long phoneCode(String ref) {
+        String prefix = "refs/tags/phone-ready-";
+        if (ref == null || !ref.startsWith(prefix)) return -1;
+        String value = ref.substring(prefix.length());
+        if (!value.matches("[1-9][0-9]{0,9}")) return -1;
+        long code = Long.parseLong(value);
+        return code <= 2100000000L ? code : -1;
+    }
 
     public static boolean shouldNotify(long offered, long installed, long notified) {
         return offered > installed && offered > notified;

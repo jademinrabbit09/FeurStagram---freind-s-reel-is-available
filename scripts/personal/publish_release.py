@@ -10,12 +10,12 @@ from scripts.personal.sync_upstream import GitHub
 from scripts.personal.common import ROOT,run
 from scripts.personal.promotion import (PERSONAL_TAG,validate_release_record,ASSET_NAMES,download_asset,
     reverify_candidate,require_approval,require_source_ci,require_environment,published_floor)
-from scripts.personal.promotion import require_stable_source
+from scripts.personal.promotion import find_release,require_stable_source
 
 
 def publish(api,c,tag,approved,cli,publish=False,sdk=None,java_home=None):
     require(isinstance(tag,str) and PERSONAL_TAG.fullmatch(tag),'Malformed personal draft tag')
-    release=api.request(f"/repos/{c['repository']}/releases/tags/{tag}")
+    release=find_release(api,c,tag)
     validate_release_record(release,c,tag,draft=True)
     root=ROOT/'build/personal/publication'; root.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root) as tmp:
@@ -23,6 +23,7 @@ def publish(api,c,tag,approved,cli,publish=False,sdk=None,java_home=None):
         for name in ASSET_NAMES: download_asset(api,c,release,name,folder/name)
         m,e=reverify_candidate(folder,c,cli,sdk,java_home,released=True)
         require(m['tag']==tag,'Downloaded manifest identifies another release')
+        require(release.get('target_commitish')==m['sourceCommit'],'Draft source differs from tested source')
         require_approval(m,approved); require_source_ci(api,c,m['sourceCommit'])
         require_stable_source(c,m['sourceCommit'])
         require(api.request(f"/repos/{c['repository']}/commits/{m['sourceCommit']}").get('sha')==m['sourceCommit'],
@@ -41,10 +42,15 @@ def publish(api,c,tag,approved,cli,publish=False,sdk=None,java_home=None):
             # Re-read state after validation. No overwrite of a concurrently published release.
             current=api.request(f"/repos/{c['repository']}/releases/{release['id']}")
             validate_release_record(current,c,tag,draft=True)
+            require(current['id']==release['id'] and current['html_url']==release['html_url']
+                    and current.get('target_commitish')==m['sourceCommit'],'Draft identity changed during verification')
             require(current.get('assets')==release.get('assets'),'Draft assets changed during verification')
-            api.request(f"/repos/{c['repository']}/releases/{release['id']}",'PATCH',
+            result=api.request(f"/repos/{c['repository']}/releases/{release['id']}",'PATCH',
                         {'draft':False,'prerelease':False,'make_latest':'true'})
-    return release['html_url']
+            validate_release_record(result,c,tag,draft=False)
+            require(result['id']==release['id'],'Unexpected published release ID')
+            return result['html_url']
+    return f"https://github.com/{c['repository']}/releases"
 
 
 def main():

@@ -42,7 +42,7 @@ def download(asset, target):
             'Official APK size or SHA256 mismatch')
 
 
-def main():
+def main(stage_dir=None, code_floor=0):
     c = policy.config()
     require(os.environ.get('GITHUB_REPOSITORY') == c['repository'] and
             os.environ.get('GITHUB_SHA') == git_head(), 'Wrong cloud checkout')
@@ -67,11 +67,11 @@ def main():
         download(asset, apk)
         meta = inspect_apk(apk, verify_signature=False)
         # Disposable codes are never reserved for publication or offered to a phone.
-        code = 1 + max(published_floor(api, c), meta['versionCode'])
+        code = 1 + max(published_floor(api, c), meta['versionCode'], code_floor)
         args = SimpleNamespace(input=apk, input_sha256=policy.sha256(apk),
                                input_provenance=asset['browser_download_url'], version_code=code,
                                cli=ROOT/'tools/morphe-desktop-1.18.1-all.jar', out=Path(tmp)/'inspection',
-                               sdk=None, java_home=None, mode='upstream-clone')
+                               sdk=None, java_home=None, mode='upstream-clone', stage_dir=stage_dir)
         _build(args, api, inspection_bundle=ROOT/'custom/public-build/build/libs/patches-personal.mpp')
 
 

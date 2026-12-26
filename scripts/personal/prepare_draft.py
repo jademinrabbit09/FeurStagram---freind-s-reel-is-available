@@ -3,14 +3,13 @@ import argparse
 import json
 from pathlib import Path
 import sys
-import urllib.error
 if __package__ in (None,''): sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from scripts.personal.policy import PolicyError,config,require,validate_manifest,validate_device_receipt
 from scripts.personal.evidence import read_json
 from scripts.personal.sync_upstream import GitHub
 from scripts.personal.promotion import (reverify_candidate,require_approval,require_source_ci,published_floor,
                                        ASSET_NAMES,upload_asset,validate_release_record,asset_record,
-                                       require_stable_source,ensure_source_tag)
+                                       require_stable_source,ensure_source_tag,find_release)
 from scripts.personal.common import ROOT,run,source_dirty
 
 
@@ -29,11 +28,8 @@ def prepare(folder,approved,api,c,cli,sdk=None,java_home=None):
     # Persist true gates only after their independent proof succeeds.
     (folder/c['manifest_asset']).write_text(json.dumps(m,indent=2)+'\n',encoding='utf-8')
     ensure_source_tag(api,c,m)
-    try:
-        release=api.request(f"/repos/{c['repository']}/releases/tags/{m['tag']}")
-        validate_release_record(release,c,m['tag'],draft=True)
-    except urllib.error.HTTPError as error:
-        if error.code!=404: raise
+    release=find_release(api,c,m['tag'])
+    if release is None:
         release=api.request(f"/repos/{c['repository']}/releases",'POST',{
             'tag_name':m['tag'],'target_commitish':m['sourceCommit'],'name':m['apk']['versionName'],
             'draft':True,'prerelease':False,'make_latest':'false',
@@ -41,6 +37,7 @@ def prepare(folder,approved,api,c,cli,sdk=None,java_home=None):
                    f"APK SHA256: {m['apk']['sha256']}\nExact-source CI: {ci['html_url']}\n"
                    "The owner attested all required device checks for these exact APK bytes. Publication requires the protected manual workflow.\n"})
     validate_release_record(release,c,m['tag'],draft=True)
+    require(release.get('target_commitish')==m['sourceCommit'],'Draft source differs from tested source')
     # Resume partial uploads; never replace an existing or published asset.
     for name in ASSET_NAMES:
         existing=[a for a in release.get('assets',[]) if a.get('name')==name]

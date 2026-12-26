@@ -1,0 +1,37 @@
+name: Review clean upstream candidate
+on:
+  workflow_run:
+    workflows: ['Personal CI']
+    types: [completed]
+    branches: ['codex/upstream-*']
+permissions: {}
+concurrency:
+  group: personal-upstream-review-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+jobs:
+  review:
+    if: >-
+      github.repository == 'jademinrabbit09/FeurStagram---freind-s-reel-is-available' && github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'workflow_dispatch' || github.event.workflow_run.event == 'push')
+    name: Review the source comparison before advancing main
+    environment:
+      name: personal-integration
+      url: https://github.com/${{ github.repository }}/compare/${{ github.sha }}...${{ github.event.workflow_run.head_sha }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify reviewed SHA and provenance without running candidate code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: python -m scripts.personal.integrate

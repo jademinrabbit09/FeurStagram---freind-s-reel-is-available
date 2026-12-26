@@ -1,0 +1,118 @@
+name: Personal phone candidate
+on:
+  workflow_run:
+    workflows: ['Personal CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: personal-phone-candidate
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: >-
+      github.repository == 'jademinrabbit09/FeurStagram---freind-s-reel-is-available' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_sha == github.sha))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: write
+    outputs:
+      digest: ${{ steps.stage.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check reviewed main, exact CI, existing builds and version floor
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.personal.phone plan
+      - name: Prepare Android tools and verified CLI
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -f "$ANDROID_HOME/build-tools/36.0.0/lib/d8.jar" ]]; then
+            manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            set +o pipefail
+            yes | "$manager" --licenses >/dev/null
+            set -o pipefail
+            "$manager" --install 'platforms;android-36' 'build-tools;36.0.0'
+          fi
+          python scripts/personal/fetch_tools.py
+      - name: Build without signing credentials
+        if: steps.plan.outputs.needed == 'yes'
+        env:
+          BUILD_FLOOR: ${{ steps.plan.outputs.floor }}
+        run: |
+          bash gradlew -p custom/public-build --no-daemon clean build
+          python -m scripts.personal.phone build
+      - name: Stage the inspected bytes in an unpublished draft
+        if: steps.plan.outputs.needed == 'yes'
+        id: stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.personal.phone stage
+
+  sign:
+    name: Approve personal phone signing
+    if: needs.inspect.outputs.digest != ''
+    needs: inspect
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: personal-signing
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android tools and verified CLI
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -f "$ANDROID_HOME/build-tools/36.0.0/lib/d8.jar" ]]; then
+            manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            set +o pipefail
+            yes | "$manager" --licenses >/dev/null
+            set -o pipefail
+            "$manager" --install 'platforms;android-36' 'build-tools;36.0.0'
+          fi
+          python scripts/personal/fetch_tools.py
+      - name: Verify staged input on a fresh runner without executing its patch bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_ARCHIVE: ${{ needs.inspect.outputs.digest }}
+        run: python -m scripts.personal.phone receive
+      - name: Sign with the original certificate in memory-backed temporary storage
+        env:
+          SIGNING_P12: ${{ secrets.PERSONAL_SIGNING_P12 }}
+          SIGNING_PASSWORD: ${{ secrets.PERSONAL_SIGNING_PASSWORD }}
+        run: python -m scripts.personal.phone sign
+      - name: Recheck APK, signing certificate, DEX and linked evidence
+        run: python -m scripts.personal.phone verify
+      - name: Deliver only a private phone test, then announce availability
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.personal.phone deliver
