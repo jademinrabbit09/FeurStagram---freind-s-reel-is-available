@@ -77,11 +77,10 @@ public final class UpdateJob extends JobService {
     }
 
     static void notifyTest(Context context, long code, long installed) {
-        // The browser retains the owner's GitHub session. Never put credentials in the APK.
-        Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/"
-                + UpdatePolicy.REPOSITORY + "/releases/tag/phone-test-" + code));
+        // Draft URLs are opaque. Use the signed-in browser to select the matching build.
+        Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(UpdatePolicy.PHONE_TEST_PAGE));
         post(context, code, installed, "testNotified", intent, "FeurStagram 테스트 버전 준비됨",
-                "기기 확인 전 · GitHub에서 비공개 APK 받기 (" + code + ")");
+                "GitHub 릴리스에서 기기 확인용 " + code + " 선택");
     }
 
     private static void post(Context context, long code, long installed, String key, Intent intent,

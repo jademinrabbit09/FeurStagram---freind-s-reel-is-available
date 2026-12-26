@@ -18,7 +18,7 @@ from scripts.personal.common import ROOT, check_cli, git_head, run
 from scripts.personal.evidence import read_json, validate_evidence
 from scripts.personal.policy import require, sha256
 from scripts.personal.promotion import (ASSET_NAMES, asset_record, download_asset, ensure_source_tag,
-    published_floor, require_source_ci, upload_asset)
+    find_release, published_floor, release_path, releases, require_source_ci, upload_asset)
 from scripts.personal.sync_upstream import GitHub
 from scripts.personal.verify_apk import inspect_apk, sdk_tools
 
@@ -59,31 +59,20 @@ def verify_main(api):
     require_source_ci(api, C, git_head())
 
 
-def releases(api):
-    for page in range(1, 101):
-        items = api.request(BASE+f'/releases?per_page=100&page={page}')
-        require(isinstance(items,list),'Invalid release history')
-        yield from items
-        if len(items)<100:
-            return
-    raise policy.PolicyError('Review release history size')
-
-
 def draft(api, tag, source, title=None):
     require(re.fullmatch('ci-unsigned-[0-9a-f]{40}|phone-test-[1-9][0-9]{0,9}',tag), 'Unsupported private tag')
-    matches = [r for r in releases(api) if r['tag_name']==tag]
-    require(len(matches)<=1, 'Ambiguous draft')
-    if not matches:
+    require(policy.SHA40.fullmatch(source) and (not tag.startswith('ci-unsigned-') or tag=='ci-unsigned-'+source),
+            'Invalid draft source')
+    release = find_release(api,C,tag)
+    if release is None:
         require(title is not None, 'Missing private build')
         ensure_source_tag(api,C,dict(tag=tag,sourceCommit=source))
         release = api.request(BASE+'/releases','POST',dict(tag_name=tag, target_commitish=source,
             name=title, draft=True, prerelease=True, make_latest='false',
             body='Private staging only. Do not publish this draft.'))
-    else:
-        release = matches[0]
     require(release['draft'] is True and release['prerelease'] is True and release['tag_name']==tag
-            and release['target_commitish']==source and
-            release['html_url']==f'https://github.com/{REPO}/releases/tag/{tag}', 'Unexpected draft identity')
+            and release['target_commitish']==source, 'Unexpected draft identity')
+    release_path(release,C)
     require(api.request(BASE+'/git/ref/tags/'+tag)['object']['sha']==source,'Draft source changed')
     return release
 
@@ -95,7 +84,7 @@ def output(key,value):
 
 def plan(api):
     verify_main(api)
-    history = list(releases(api))
+    history = list(releases(api,C))
     for r in history:
         if (r['target_commitish']==git_head() and re.fullmatch('phone-test-[0-9]+',r['tag_name'])
                 and r.get('body') and 'Phone test ready' in r['body']):
@@ -166,7 +155,7 @@ def receive(api):
     verify_official_input(official,state,C,info['digest'].removeprefix('sha256:'),
                           info['browser_download_url'],info['size'])
     validate_input(receipt['input'],state,C,code,published_floor(api,C),'upstream-clone')
-    other = [r['tag_name'] for r in releases(api) if r['target_commitish']!=git_head()]
+    other = [r['tag_name'] for r in releases(api,C) if r['target_commitish']!=git_head()]
     require(code >= next_code(0,0,other),'Newer phone candidate exists')
     manifest = candidate_manifest(C,state,git_head(),receipt['input'],WORK/'aligned.apk',code)
     policy.validate_apk_contents(inspect_apk(WORK/'aligned.apk',verify_signature=False),manifest)
@@ -225,9 +214,8 @@ def deliver(api):
                f"[기기 확인 후 정식 배포 승인](https://github.com/{REPO}/actions/workflows/publish-personal-release.yml)")
     ensure_source_tag(api,C,dict(tag=f'phone-ready-{code}',sourceCommit=git_head()))
     api.request(BASE+f"/releases/{item['id']}",'PATCH',{'body':message})
-    print(item['html_url'])
     with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as out:
-        print(message,file=out)
+        print(f"[기기 확인용 {code}](https://github.com/{REPO}/releases) · GitHub 로그인이 필요합니다.",file=out)
 
 
 def promote(api):

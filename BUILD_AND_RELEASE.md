@@ -36,7 +36,7 @@ python scripts/personal/verify_source.py --bundle custom/public-build/build/libs
 1. 원본 업데이트가 깨끗하게 통합되면 GitHub Actions의 **Review clean upstream candidate**에서 비교 내용을 보고 `personal-integration`을 승인합니다. 충돌이나 보호 대상 파일 변경은 따로 검토합니다.
 2. main 검사가 통과하면 **Personal phone candidate**가 APK를 다시 빌드해 `ci-unsigned-…` 초안에 검사 자료를 보관합니다. 이 파일은 설치하지 않습니다. 해당 실행의 커밋과 검사 결과를 보고 **Review deployments → personal-signing → Approve and deploy**를 선택합니다. GitHub가 별도 실행기에서 승인한 파일을 검증하고 서명합니다. 서명키는 서명 단계만 읽습니다.
 3. 서명, 패키지, 개인 식별 정보, DEX와 업로드 해시가 일치하면 `phone-test-숫자` 초안이 준비되고 `phone-ready-숫자` 태그가 생성됩니다. 태그 이름과 소스 커밋은 공개됩니다. 초안은 저장소 쓰기 권한이 있는 계정만 읽을 수 있습니다. 초안 화면의 **Publish release**를 누르지 마세요.
-4. 최초 한 번은 폰에서 GitHub에 로그인하고 [릴리스 목록](https://github.com/jademinrabbit09/FeurStagram---freind-s-reel-is-available/releases)에서 **기기 확인용** APK를 받아 업데이트합니다. 이후 자동 확인과 알림 권한이 켜져 있으면 앱 실행 시와 약 6시간마다 새 버전을 확인합니다. 테스트 알림은 로그인한 GitHub의 초안을 엽니다. 정식 버전은 앱에서 검증 후 Android 설치 승인을 받습니다.
+4. 폰에서 GitHub에 로그인하고 [릴리스 목록](https://github.com/jademinrabbit09/FeurStagram---freind-s-reel-is-available/releases)에서 **기기 확인용** APK를 받아 업데이트합니다. 이후 자동 확인과 알림 권한이 켜져 있으면 앱 실행 시와 약 6시간마다 새 버전을 확인합니다. GitHub는 미공개 초안에 임시 주소를 사용하므로 테스트 알림을 누르면 릴리스 목록이 열립니다. **알림에 표시된 번호와 일치하는 기기 확인용 초안**에서 APK 다운로드를 선택하세요. 정식 버전은 앱에서 검증 후 Android 설치 승인을 받습니다.
 5. 해당 APK에서 16개 항목을 직접 확인한 경우에만 **Publish personal release → Run workflow**에서 main, `phone-test-숫자`, 초안의 APK SHA-256을 입력하고 확인란 세 개를 체크합니다. `personal-release` 승인 후 검증한 바이트만 정식 공개됩니다. 기기 식별 정보나 비밀번호를 입력할 필요가 없습니다.
 
 실패하면 이전 안정판이 유지됩니다. GitHub의 **Re-run failed jobs**로 일시적인 다운로드 실패만 재시도합니다. 아카이브 해시나 소스가 다르면 승인을 중단하고 새 커밋에서 새 후보를 만듭니다. 기존 서명키 폐기 없이 권한을 회수하려면 서명 워크플로를 중지하고 해당 환경의 두 비밀값을 삭제합니다.

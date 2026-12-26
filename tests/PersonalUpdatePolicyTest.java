@@ -23,6 +23,8 @@ public final class PersonalUpdatePolicyTest {
 
     public static void main(String[] args) throws Exception {
         test("Private phone draft hints cannot select an arbitrary URL or version", () -> {
+            if (!("https://github.com/" + REPO + "/releases").equals(com.feurstagram.extension.personal.UpdatePolicy.PHONE_TEST_PAGE))
+                throw new AssertionError("Test notifications must open the fork's signed-in release list");
             if (com.feurstagram.extension.personal.UpdatePolicy.phoneCode("refs/tags/phone-ready-386421782") != 386421782L)
                 throw new AssertionError("Ready hint missed");
             for (String hint : new String[]{"refs/tags/phone-test-386421782", "refs/tags/phone-ready-0",

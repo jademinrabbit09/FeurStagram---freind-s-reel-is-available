@@ -12,6 +12,7 @@ import java.util.Set;
 public final class UpdatePolicy {
     // Pinned from custom/config.json. Source/build gates must keep these in sync.
     public static final String REPOSITORY = "jademinrabbit09/FeurStagram---freind-s-reel-is-available";
+    public static final String PHONE_TEST_PAGE = "https://github.com/" + REPOSITORY + "/releases";
     public static final String UPSTREAM_REPOSITORY = "jean-voila/FeurStagram";
     public static final String PACKAGE_NAME = "com.instagram.android.feurstagram";
     public static final String SIGNER_SHA256 = "301f3f08b064fc151841e701bfc49c5b2855cefe69b71143c0b8e1d6fc269e54";
